@@ -20,7 +20,7 @@ SYSTEM32 = Path(r"C:\Windows\System32")
 # Visual C++ runtime, shipped next to python.exe so PCs without the VC++ redistributable work too.
 VC_RUNTIME = ["msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "vcruntime140.dll", "vcruntime140_1.dll",
               "concrt140.dll", "vcomp140.dll"]
-APP_FILES = ["app.py", "process.py", "compare.py", "README.md", "TEST-CHECKLIST.md", "requirements.txt"]
+APP_FILES = ["app.py", "process.py", "compare.py", "README.md", "CHANGELOG.md", "TEST-CHECKLIST.md", "requirements.txt"]
 SKIP_PY_DIRS = {"Doc", "include", "libs", "Scripts"}    # not needed to run
 SKIP_NAMES = shutil.ignore_patterns("__pycache__", "*.pyc", "test", "tests", "idle_test")
 

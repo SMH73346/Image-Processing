@@ -13,7 +13,7 @@ from pathlib import Path
 
 import gradio as gr
 
-from core import STEPS, list_presets, load_preset, run_batch, save_preset, validate
+from core import __version__, STEPS, list_presets, load_preset, run_batch, save_preset, validate
 from core import cutout
 from core.pipeline import process_image
 from core.projects import PROJECTS_DIR, Project, create_project, list_projects, load_project, settings_hash
@@ -801,6 +801,7 @@ def model_info() -> str:
     status = (h.dot("ok") + "loaded in memory" if loaded
               else h.dot("warn" if MODEL_FILE.exists() else "err") + "not loaded yet")
     return h.card(h.kv([
+        ("Version:", h.span(__version__, "mono")),
         ("AI model:", "BiRefNet (general), runs locally on this PC's CPU. No internet needed after the "
                       "one-time download."),
         ("Model file:", on_disk), ("Status:", status), ("Projects folder:", h.code(PROJECTS_DIR)),

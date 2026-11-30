@@ -12,3 +12,6 @@ review/
 # Portable build output
 dist/
 build/
+
+# Private notes, e.g. the publish blocklist (never committed)
+private/

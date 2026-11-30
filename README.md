@@ -13,7 +13,7 @@ Double-click **`Start.bat`**. The app opens in your browser. Keep the black wind
 | **4 · Review** | Go through the results. You can filter by Not reviewed, Needs fix, Approved or Failed, and search by name. Click an image for a large before/after view and its details. Then **Approve** (A), **Needs fix** (F) with a note, or **Redo** it with the current settings (R), optionally redoing the AI cut-out as well. **← →** move between images, and approving or flagging moves on automatically. "Approve all shown" approves the whole current view. Re-processing an image resets its review. |
 | **5 · Touch-up** | Fix cut-outs by hand. Paint **red** over what should go, such as a reflection, and **green** over parts of the product the AI missed. Then click **Apply**: the cut-out is updated and the final image is re-made in about 2 s. **Undo last apply** reverses the last Apply, and **Reset to AI cut-out** goes back to the original AI result. **Approve & next** approves the image and moves to the next flagged one. You can show the cut-out on the project background or on a checkerboard, and the mouse wheel zooms in for small details. From Review, press **T** to open the current image here. |
 | **6 · Export** | Shows the total size saved. From here you can open the output folder, create before/after contact sheets, or export a CSV report. |
-| **⚙ App** | AI model status and location, and "Load AI model now". |
+| **⚙ App** | The app version, AI model status and location, and "Load AI model now". |
 
 Each project lives in `projects/<name>/`. It holds the project settings, `status.json` (what's done and with which settings), thumbnails, previews, `review/` sheets and `report.csv`. Cut-outs and output go inside the project folder unless you choose other folders. The "Product Catalogue" project uses the existing `cutouts/` and `output/` folders.
 
@@ -26,7 +26,7 @@ Run all five steps, or any combination of them.
 |---|---|---|---|
 | 1 | **Remove background** (`remove_bg`) | Cuts out the product with an AI model (BiRefNet). The results are cached in `cutouts/`. | about 30 s per image (AI) |
 | 2 | **Clean up** (`cleanup`) | Removes detached reflection pieces, and the dark fringes left by dark backdrops | fast |
-| 3 | **New background** (`background`) | Background: `grey`, `light`, `white`, `transparent` or `custom` colour, with an optional soft shadow | fast |
+| 3 | **New background** (`background`) | Background: `grey` (Studio grey), `band` and `band_light` (Studio band 1 and 2), `light`, `floor` (Dark floor), `floor_deep` (Deep floor), `solid_grey`, `white`, `transparent` or `custom` colour, with an optional soft shadow | fast |
 | 4 | **Resize / frame** (`framing`) | A `square` canvas or the `original` shape, plus output size and product size. Cables cut off in the photo stay at the frame edge. | fast |
 | 5 | **Convert / compress** (`export`) | Output format `webp`, `avif`, `jpg` or `png`, and quality | fast |
 

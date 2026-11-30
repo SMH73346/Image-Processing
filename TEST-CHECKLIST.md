@@ -65,7 +65,7 @@ If anything doesn't match the expected result, note the step number and what you
 - [ ] **42.** Click **Export CSV report** → `report.csv` appears to download. Opened in Excel, it has columns for name, sizes, status, review and message.
 
 ## ⚙ App
-- [ ] **43.** The page shows the model file (about 931 MB on disk), whether it's loaded, and the projects folder.
+- [ ] **43.** The page shows the version (e.g. `1.0.0`), the model file (about 931 MB on disk), whether it's loaded, and the projects folder.
 
 ## General checks
 - [ ] **44.** Close the browser tab and open `http://127.0.0.1:7860` again → everything is still there: settings, reviews and notes.
