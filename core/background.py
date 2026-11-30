@@ -52,13 +52,64 @@ def light_background(w: int, h: int) -> Image.Image:
     return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
 
 
+def band_background(w: int, h: int, peak: float = 161.0, depth: float = 62.0) -> Image.Image:
+    """Studio grey turned on its side: a bright horizontal band through the middle, falling off
+    to darker top/bottom edges, with only a slight darkening towards the left/right sides."""
+    y = np.linspace(0.0, 1.0, h)[:, None]
+    x = np.linspace(0.0, 1.0, w)[None, :]
+
+    across = depth * (np.abs(y - 0.5) / 0.5) ** 1.55               # dark falloff to top and bottom
+    side = 0.15 * depth * (np.abs(x - 0.5) / 0.5) ** 2             # a hint of side falloff
+    v = peak - across - side
+
+    v = v + _grain(w, h)
+    rgb = np.stack([v, v - 1.0, v - 4.0], axis=-1)                # same warm neutral tint as Studio grey
+    return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
+
+
+FLOOR_BASE = np.array([240.0, 239.0, 244.0], np.float32)   # flat off-white above the floor
+FLOOR_GREY = np.array([107.0, 106.0, 104.0], np.float32)   # warm Studio-grey tone of the floor
+DEEP_FLOOR_GREY = np.array([70.0, 69.0, 67.0], np.float32)  # same tone, darker: bottom edge of Deep floor
+SOLID_GREY = (150, 149, 147)                                # flat: brightest backdrop tone of a reference product photo
+
+
+def floor_background(w: int, h: int, start: float = 0.61) -> Image.Image:
+    """Flat off-white backdrop with a grey floor: from `start` (fraction of the height) it
+    darkens smoothly, reaching the full floor grey only at the bottom edge."""
+    y = np.linspace(0.0, 1.0, h)[:, None]
+    t = np.clip((y - start) / (1 - start), 0, 1)
+    t = t ** 1.6                                                   # eases in: no visible line at `start`
+    rgb = FLOOR_BASE + (FLOOR_GREY - FLOOR_BASE) * t[..., None] + (_grain(w, h) * (t > 0))[..., None]
+    return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
+
+
+def deep_floor_background(w: int, h: int, start: float = 0.54) -> Image.Image:
+    """Flat off-white backdrop with a deep floor: dark grey at the bottom edge, getting steadily
+    lighter going up until it meets the backdrop at `start` (fraction of the height)."""
+    y = np.linspace(0.0, 1.0, h)[:, None]
+    t = np.clip((y - start) / (1 - start), 0, 1)
+    t = (t * t * (3 - 2 * t)) ** 0.6                               # soft onset, then darkens quickly
+    rgb = FLOOR_BASE + (DEEP_FLOOR_GREY - FLOOR_BASE) * t[..., None] + (_grain(w, h) * (t > 0))[..., None]
+    return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
+
+
 @lru_cache(maxsize=8)
 def make_background(style: str, w: int, h: int, custom_color: str = "#ffffff") -> Image.Image | None:
     """RGB background of the given size, or None for a transparent result."""
     if style == "grey":
         return grey_background(w, h)
+    if style == "band":
+        return band_background(w, h)
+    if style == "band_light":
+        return band_background(w, h, peak=212.0, depth=48.0)
     if style == "light":
         return light_background(w, h)
+    if style == "floor":
+        return floor_background(w, h)
+    if style == "floor_deep":
+        return deep_floor_background(w, h)
+    if style == "solid_grey":
+        return Image.new("RGB", (w, h), SOLID_GREY)
     if style == "white":
         return Image.new("RGB", (w, h), (255, 255, 255))
     if style == "custom":

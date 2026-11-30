@@ -7,7 +7,7 @@ If anything doesn't match the expected result, note the step number and what you
 ---
 
 ## 0. Setup
-- [ ] **1.** In File Explorer, make a folder `C:\Users\Muhammad\Catalogue-Project\Test Photos`. Copy in 5 photos from `Original Images`: one Transparent cable, one Transparent box (e.g. `transparent-powerwave`), one Audience close-up (e.g. `audience-au24-sx-speaker-cable`), one Black Cat and the Jewel cube.
+- [ ] **1.** In File Explorer, make a folder `C:\Users\Muhammad\Catalogue-Project\Test Photos`. Copy in 5 photos from `Original Images`: two cables, one boxed product (e.g. `boxed-product`), one close-up (e.g. `speaker-cable-closeup`) and one small accessory.
 - [ ] **2.** Double-click `Image Processing\Start.bat` → a black window opens and your browser shows **Product Image Studio** in the dark theme.
 - [ ] **3.** Look at the header → "Offline" and "AI model on disk" badges, and **Product Catalogue** is open.
 
@@ -22,7 +22,7 @@ If anything doesn't match the expected result, note the step number and what you
 ## 2 · Settings
 - [ ] **8.** The preview shows "This image hasn't been cut out yet. Click Refresh preview…" → this is correct; the AI never starts by itself.
 - [ ] **9.** Click **Refresh preview** → after about 40 s the first time (loading the model plus the cut-out), a before/after slider appears. Drag the handle.
-- [ ] **10.** Click each background style: **Studio grey, Light grey, White, Transparent, Custom colour**. Pick a colour for Custom → the preview updates within a few seconds each time.
+- [ ] **10.** Click each background style: **Studio grey, Studio band, Studio band 2, Light grey, Dark floor, Deep floor, Solid grey, White, Transparent, Custom colour**. Pick a colour for Custom → the preview updates within a few seconds each time.
 - [ ] **11.** Untick **Soft shadow**, then move **Shadow strength** → the shadow disappears, then gets stronger or weaker.
 - [ ] **12.** Switch **Shape** to Original shape, set **Output size** to 1024, and move **Product size** → the preview's shape and size change.
 - [ ] **13.** Choose **Transparent**, then format **JPG** → a red error saying "JPG can't be transparent", and the preview stops.
@@ -50,7 +50,7 @@ If anything doesn't match the expected result, note the step number and what you
 - [ ] **31.** Go to the **Settings** tab and press **A** there → nothing happens, because the shortcuts only work on Review.
 
 ## 5 · Touch-up
-- [ ] **32.** In Review, select `transparent-powerwave` and press **T** → the Touch-up tab opens with that image loaded.
+- [ ] **32.** In Review, select `boxed-product` and press **T** → the Touch-up tab opens with that image loaded.
 - [ ] **33.** Pick the **red** brush (the colour dot in the editor toolbar) and paint over the reflection under the box. Click **Apply** → after about 2–5 s the "Final image" on the right shows the reflection gone, and the editor reloads with the edited cut-out.
 - [ ] **34.** Click **Undo last apply** → the reflection is back.
 - [ ] **35.** Paint again, Apply, then click **Reset to AI cut-out** → back to the original AI result, and the info no longer says "touched up".

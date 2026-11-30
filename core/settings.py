@@ -10,7 +10,7 @@ STEPS = {
     "export": "Convert / compress",
 }
 
-BACKGROUNDS = ("grey", "light", "white", "transparent", "custom")
+BACKGROUNDS = ("grey", "band", "band_light", "light", "floor", "floor_deep", "solid_grey", "white", "transparent", "custom")
 FORMATS = ("webp", "avif", "jpg", "png")
 SHAPES = ("square", "original")
 # Recommended quality per format. The scales differ: AVIF 60 is about the visual quality of WebP 85
@@ -31,7 +31,7 @@ class Settings:
     dark_bg_threshold: int = 150   # originals with a background darker than this get reflection/fringe cleanup
 
     # 3. background
-    background: str = "grey"       # grey | light | white | transparent | custom
+    background: str = "grey"       # grey | band | band_light | light | floor | floor_deep | solid_grey | white | transparent | custom
     custom_color: str = "#ffffff"
     shadow: bool = True
     shadow_strength: float = 1.0   # 1.0 = default soft studio shadow

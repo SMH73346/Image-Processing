@@ -30,7 +30,9 @@ PREVIEW_SIZE = 1024
 
 # labels shown in the UI <-> values used by core
 STEP_LABELS = {f"{i}. {label}": key for i, (key, label) in enumerate(STEPS.items(), 1)}
-BG_LABELS = {"Studio grey": "grey", "Light grey": "light", "White": "white",
+BG_LABELS = {"Studio grey": "grey", "Studio band": "band", "Studio band 2": "band_light",
+             "Light grey": "light", "Dark floor": "floor", "Deep floor": "floor_deep", "Solid grey": "solid_grey",
+             "White": "white",
              "Transparent": "transparent", "Custom colour": "custom"}
 SHAPE_LABELS = {"Square": "square", "Original shape": "original"}
 FMT_LABELS = {"WebP": "webp", "AVIF": "avif", "JPG": "jpg", "PNG": "png"}
