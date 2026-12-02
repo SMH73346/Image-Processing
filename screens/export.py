@@ -1,5 +1,7 @@
 """6 · Export: totals, contact sheets and the CSV report."""
 import csv
+import time
+import zipfile
 from pathlib import Path
 
 import gradio as gr
@@ -40,6 +42,29 @@ def export_stats() -> str:
         h.path_rows([("Output folder:", p.out_dir)]))
 
 
+def export_zip(only_approved: bool = False) -> str:
+    """All finished images (or only the approved ones) in one ZIP to download, so the results can be
+    taken from any browser, not only through Explorer on this PC. The previous ZIP is replaced."""
+    p = need_project()
+    pairs = done_pairs(p)
+    if only_approved:
+        pairs = [x for x in pairs if x[2].get("review") == "approved"]
+    if not pairs:
+        raise UserError("No approved images yet." if only_approved else "No processed images yet.")
+    exports = p.dir / "exports"
+    exports.mkdir(parents=True, exist_ok=True)
+    for old in exports.glob("*.zip"):
+        old.unlink(missing_ok=True)
+    name = f"{p.slug}-{'approved-' if only_approved else ''}{time.strftime('%Y%m%d-%H%M')}.zip"
+    path = exports / name
+    # images are already compressed: store them as they are (fast, and no bigger)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as z:
+        for _, out, _ in pairs:
+            z.write(out, out.name)
+    gr.Info(f"ZIP ready: {len(pairs)} image(s), {kb(path.stat().st_size)}.")
+    return str(path)
+
+
 def make_sheets():
     p = need_project()
     pairs = [(f, o) for f, o, _ in done_pairs(p)]
@@ -74,16 +99,21 @@ def layout(ui) -> None:
     from .project import open_folder
     ui.export_md = L.html()
     with L.actions():
-        L.button("Open output folder", icon="folder", variant="primary").click(lambda: open_folder("output"))
+        ui.zip_btn = L.button("Download as ZIP", icon="download", variant="primary")
+        L.button("Open output folder", icon="folder").click(lambda: open_folder("output"))
         ui.sheets_btn = L.button("Create before/after sheets", icon="compare")
         ui.csv_btn = L.button("Export CSV report", icon="table")
         L.button("Open sheets folder", icon="folder").click(lambda: open_folder("sheets"))
-    ui.csv_file = gr.File(label="Report", interactive=False, height=130, elem_classes=[*L.WELL, "file"])
+    ui.zip_approved = gr.Checkbox(label="ZIP only the approved images", value=False, elem_classes=L.PLAIN_CHIP)
+    with gr.Row():
+        ui.zip_file = gr.File(label="Download", interactive=False, height=130, elem_classes=[*L.WELL, "file"])
+        ui.csv_file = gr.File(label="Report", interactive=False, height=130, elem_classes=[*L.WELL, "file"])
     ui.sheets_gallery = gr.Gallery(label="Before/after sheets", columns=2, height=520,
                                    object_fit="contain", elem_classes=L.WELL)
 
 
 def wire(ui) -> None:
     ui.export_tab.select(export_stats, None, ui.export_md)
+    ui.zip_btn.click(export_zip, ui.zip_approved, ui.zip_file)
     ui.sheets_btn.click(make_sheets, None, ui.sheets_gallery)
     ui.csv_btn.click(export_csv, None, ui.csv_file)

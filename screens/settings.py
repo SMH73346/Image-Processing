@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import gradio as gr
 
-from core import list_presets, load_preset, save_preset, validate
+from core import delete_preset, list_presets, load_preset, save_preset, validate
 from core import cutout
 from core.pipeline import process_image
 from core.settings import DEFAULT_QUALITY
@@ -54,6 +54,17 @@ def save_as_preset(name):
     p.save()
     gr.Info(f"Preset '{name}' saved.")
     return gr.update(choices=list_presets(), value=name), ""
+
+
+def remove_preset(name):
+    if not name:
+        raise UserError("Choose the preset to delete.")
+    try:
+        delete_preset(name)
+    except (ValueError, KeyError) as e:
+        raise UserError(str(e).strip("'\""))
+    gr.Info(f"Preset '{name}' deleted.")
+    return gr.update(choices=list_presets(), value=None)
 
 
 def render_preview(sample: str, allow_ai: bool = False):
@@ -108,6 +119,7 @@ def layout(ui) -> None:
             with L.pair():
                 ui.preset_dd = gr.Dropdown(list_presets(), label="Preset", scale=3)
                 ui.apply_btn = L.button("Apply preset", scale=0)
+                ui.delete_preset_btn = L.button("Delete", icon="trash", variant="stop", scale=0)
             with L.pair():
                 ui.preset_name = gr.Textbox(placeholder="New preset name", show_label=False, scale=3)
                 ui.save_preset_btn = L.button("Save as preset", scale=0)
@@ -163,6 +175,8 @@ def wire(ui) -> None:
         on_settings_input, ui.settings_widgets, ui.valid_md).then(*preview)
     ui.apply_btn.click(apply_preset, ui.preset_dd, [*ui.settings_widgets, ui.valid_md]).then(*preview)
     ui.save_preset_btn.click(save_as_preset, ui.preset_name, [ui.preset_dd, ui.preset_name])
+    ui.delete_preset_btn.click(remove_preset, ui.preset_dd, ui.preset_dd,
+                               js="(n) => { if (!n) return n; return confirm(`Delete the preset '${n}'?`) ? n : null; }")
     ui.sample_dd.input(*preview)
     ui.refresh_prev.click(refresh_preview, ui.sample_dd, [ui.preview, ui.preview_note])
 

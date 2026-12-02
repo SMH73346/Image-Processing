@@ -75,8 +75,28 @@ def load_preset(name: str, preset_dir: Path | None = None) -> Settings:
 
 
 def save_preset(name: str, settings: Settings, preset_dir: Path | None = None) -> Path:
-    if name in _BUILTIN:
-        raise ValueError(f"'{name}' is a built-in preset; choose another name")
+    """Save (or update) a preset. Names that differ only in capitals or punctuation share a file
+    name, so saving 'my-test' would silently replace 'My Test': that is refused instead."""
+    name = name.strip()
+    if any(_slug(name) == _slug(b) for b in _BUILTIN):
+        raise ValueError(f"'{name}' is too close to a built-in preset's name; choose another name")
     path = _dir(preset_dir) / f"{_slug(name)}.json"
+    existing = _read(path) if path.exists() else None
+    if existing and existing.get("name", name) != name:
+        raise ValueError(f"A preset called '{existing['name']}' already exists with a name that close; "
+                         "choose another name, or select that preset to update it")
     write_json(path, {"name": name, "settings": settings.to_dict()})
     return path
+
+
+def delete_preset(name: str, preset_dir: Path | None = None) -> None:
+    """Delete a saved preset (built-in ones can't be deleted)."""
+    if name in _BUILTIN:
+        raise ValueError(f"'{name}' is built in and can't be deleted")
+    path = _dir(preset_dir) / f"{_slug(name)}.json"
+    data = _read(path) if path.exists() else None
+    if data is None or data.get("name", name) != name:
+        raise KeyError(f"preset not found: {name}")
+    path.unlink()
+    from .storage import backup_path
+    backup_path(path).unlink(missing_ok=True)

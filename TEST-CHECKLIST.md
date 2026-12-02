@@ -52,7 +52,7 @@ If anything doesn't match the expected result, note the step number and what you
 ## 3 · Check → Touch-up
 - [ ] **32.** In Review, select `boxed-product` and press **T** → the Touch-up screen opens with that image loaded.
 - [ ] **33.** Pick the **red** brush (the colour dot in the editor toolbar) and paint over the reflection under the box. Click **Apply** → after about 2–5 s the "Final image" on the right shows the reflection gone, and the editor reloads with the edited cut-out.
-- [ ] **34.** Click **Undo last apply** → the reflection is back.
+- [ ] **34.** Click **Undo** → the reflection is back. Click **Redo** → it's gone again; Undo once more to continue.
 - [ ] **35.** Paint again, Apply, then click **Reset to AI cut-out** → back to the original AI result, and the info no longer says "touched up".
 - [ ] **36.** Pick the **green** brush and paint over an empty area next to the product, then Apply → part of the old background reappears. Undo it.
 - [ ] **37.** Switch "Show the cut-out" to **On a checkerboard** → the transparent areas show as a checkerboard.
@@ -75,6 +75,10 @@ If anything doesn't match the expected result, note the step number and what you
 
 - [ ] **48.** Start a run of a few images, reload the page while it runs, then open **2 · Process** → the progress picks up where it is, and Start stays greyed out until it ends.
 - [ ] **49.** Make the browser window narrow (about 800 px) → the side panels move above the images, the header's status pills shrink to dots (hover shows the text), and nothing runs off the right edge.
+- [ ] **50.** In **4 · Deliver**, click **Download as ZIP** → a ZIP appears under Download with all finished images. Tick *ZIP only the approved images* and click again → only the approved ones.
+- [ ] **51.** In **Setup → Settings & preview**, choose Shape **4:5** → the preview becomes portrait. Try **16:9** → landscape.
+- [ ] **52.** Copy a TIFF and (if you have one) an iPhone HEIC photo into the test folder, then reopen the project → both are counted and process like the others.
+- [ ] **53.** Save a preset called `Test A`, then try saving `test-a` → an error says a preset with a name that close exists. Select `Test A` and click **Delete** → after confirming, it's gone from the list.
 
 ## Clean up afterwards
 - [ ] Delete `Image Processing\projects\test` and the `Test Photos` folder.

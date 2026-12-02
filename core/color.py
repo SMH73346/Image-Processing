@@ -11,6 +11,13 @@ import io
 import numpy as np
 from PIL import Image, ImageCms, ImageOps
 
+try:  # HEIC/HEIF photos (iPhone): optional, so a missing package only disables that one format
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+    HEIF = True
+except ImportError:
+    HEIF = False
+
 _SRGB = ImageCms.createProfile("sRGB")
 SRGB_ICC = ImageCms.ImageCmsProfile(_SRGB).tobytes()
 

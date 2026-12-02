@@ -1,11 +1,18 @@
 """Step 4: size and position the product on the output canvas."""
 from PIL import Image, ImageColor
 
+# fixed canvas shapes, width : height ("original" keeps each photo's own shape)
+RATIOS = {"square": (1, 1), "4:5": (4, 5), "3:4": (3, 4), "2:3": (2, 3), "16:9": (16, 9)}
+
 
 def canvas_size(src_w: int, src_h: int, size: int, shape: str) -> tuple[int, int]:
-    """Output dimensions: a square, or the source's shape with its long side = size."""
-    if shape == "square":
-        return size, size
+    """Output dimensions with the long side = size: a fixed ratio (square, 4:5, 3:4, 2:3, 16:9),
+    or the source photo's own shape ("original")."""
+    if shape in RATIOS:
+        rw, rh = RATIOS[shape]
+        if rw >= rh:
+            return size, max(1, round(size * rh / rw))
+        return max(1, round(size * rw / rh)), size
     if src_w >= src_h:
         return size, max(1, round(size * src_h / src_w))
     return max(1, round(size * src_w / src_h)), size
@@ -60,14 +67,16 @@ def place_product(rgba: Image.Image, cw: int, ch: int, fill: float = 0.84, cente
 
 
 def frame_image(img: Image.Image, size: int, shape: str, pad_color: str = "#ffffff") -> Image.Image:
-    """Resize a whole photo (no cut-out): fit inside the canvas, never enlarge, pad if square."""
+    """Resize a whole photo (no cut-out): fit inside the canvas and never enlarge. For a fixed
+    ratio, pad it to that ratio; a small photo gets a correspondingly small canvas."""
     cw, ch = canvas_size(img.width, img.height, size, shape)
     scale = min(cw / img.width, ch / img.height, 1.0)
     fitted = img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))), Image.LANCZOS)
-    if shape != "square":
+    if shape not in RATIOS:
         return fitted
+    k = max(fitted.width / cw, fitted.height / ch)   # the smallest canvas of this ratio that holds it
     mode = "RGBA" if fitted.mode == "RGBA" else "RGB"
     color = ImageColor.getrgb(pad_color) + ((0,) if mode == "RGBA" else ())
-    canvas = Image.new(mode, (min(cw, max(fitted.size)),) * 2, color)
+    canvas = Image.new(mode, (max(fitted.width, round(cw * k)), max(fitted.height, round(ch * k))), color)
     canvas.paste(fitted, ((canvas.width - fitted.width) // 2, (canvas.height - fitted.height) // 2))
     return canvas

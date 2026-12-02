@@ -71,8 +71,9 @@ def tu_load(stem: str | None, view: str):
     info = h.join(
         h.heading(stem, mono=True), h.badges(*flags) if flags else h.para("not reviewed", "small muted"),
         h.note(f"<b>Note:</b> {h.esc(st['note'])}", "warn") if st.get("note") else "",
-        h.para(f"Undo available: {'yes' if touchup.can_undo(p.cache_dir, stem) else 'no'} · Reset to AI cut-out: "
-               f"{'yes' if touchup.has_ai_backup(p.cache_dir, stem) else 'nothing changed yet'}", "small muted"))
+        h.para(f"Undo: {touchup.undo_steps(p.cache_dir, stem)} step(s) · Redo: {touchup.redo_steps(p.cache_dir, stem)} · "
+               f"Reset to AI cut-out: {'yes' if touchup.has_ai_backup(p.cache_dir, stem) else 'nothing changed yet'}",
+               "small muted"))
     info = f"<div class='gstack'>{info}</div>"
     result = None
     if st.get("ok") and st.get("out") and Path(st["out"]).exists():
@@ -118,7 +119,18 @@ def tu_undo(stem, view):
     if src is None or not touchup.undo(src, p.cache_dir):
         raise UserError("Nothing to undo.")
     _rebuild(p, src)
-    gr.Info("Last change undone.")
+    gr.Info("Undone. Redo puts it back.")
+    return tu_load(stem, view)
+
+
+def tu_redo(stem, view):
+    p = need_project()
+    src = find_source(p, stem)
+    if src is None or not touchup.redo(src, p.cache_dir):
+        raise UserError("Nothing to redo.")
+    _rebuild(p, src)
+    p.mark_touched(stem)
+    gr.Info("Redone.")
     return tu_load(stem, view)
 
 
@@ -190,13 +202,15 @@ def layout(ui) -> None:
             )
             with L.actions():
                 ui.tu_apply_btn = L.button("Apply", variant="primary")
-                ui.tu_undo_btn = L.button("Undo last apply")
+                ui.tu_undo_btn = L.button("Undo", icon="undo")
+                ui.tu_redo_btn = L.button("Redo", icon="redo")
                 ui.tu_reset_btn = L.button("Reset to AI cut-out", variant="stop")
                 ui.tu_approve_btn = L.button("✓ Approve & next")
         with L.column(width=280):
             ui.tu_result = gr.Image(label="Final image", type="filepath", interactive=False, height=360,
                                     elem_classes=L.WELL)
-            L.html(h.hint("The final image updates after each Apply, Undo or Reset."))
+            L.html(h.hint(f"The final image updates after each Apply, Undo, Redo or Reset. "
+                          f"The last {touchup.MAX_STEPS} applies can be undone."))
 
 
 def wire(ui) -> None:
@@ -229,6 +243,7 @@ def wire(ui) -> None:
     connect(ui.tu_next.click, lambda c, o, v: tu_step(c, o, v, +1), nav, [ui.tu_image])
     connect(ui.tu_apply_btn.click, tu_apply, [ui.tu_current, ui.tu_editor, ui.tu_view])
     connect(ui.tu_undo_btn.click, tu_undo, [ui.tu_current, ui.tu_view])
+    connect(ui.tu_redo_btn.click, tu_redo, [ui.tu_current, ui.tu_view])
     connect(ui.tu_reset_btn.click, tu_reset, [ui.tu_current, ui.tu_view])
     connect(ui.tu_approve_btn.click, tu_approve_next, nav, [ui.tu_image])
     connect(ui.rv_touch.click, open_in_touchup, [ui.rv_current, ui.tu_view],

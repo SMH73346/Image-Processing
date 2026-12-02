@@ -23,7 +23,8 @@ BG_LABELS = {"Studio grey": "grey", "Studio band": "band", "Studio band 2": "ban
              "Light grey": "light", "Dark floor": "floor", "Deep floor": "floor_deep", "Solid grey": "solid_grey",
              "White": "white",
              "Transparent": "transparent", "Custom colour": "custom"}
-SHAPE_LABELS = {"Square": "square", "Original shape": "original"}
+SHAPE_LABELS = {"Square": "square", "4:5": "4:5", "3:4": "3:4", "2:3": "2:3", "16:9": "16:9",
+                "Original shape": "original"}
 FMT_LABELS = {"WebP": "webp", "AVIF": "avif", "JPG": "jpg", "PNG": "png"}
 SIZES = [1024, 1600, 2048, 2560, 3000]
 

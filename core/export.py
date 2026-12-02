@@ -32,7 +32,9 @@ def save(img: Image.Image, path: Path, fmt: str, quality: int = 85) -> None:
         img.convert("RGB").save(path, "JPEG", quality=quality, optimize=True, progressive=True,
                                 icc_profile=SRGB_ICC)
     elif fmt == "webp":
-        img.save(path, "WEBP", quality=quality, method=6, icc_profile=SRGB_ICC)
+        # method 6 is the slowest, smallest setting; with transparency it took ~11 s at 2048 px,
+        # method 5 ~1 s for 1 KB more, so transparent images use 5
+        img.save(path, "WEBP", quality=quality, method=5 if img.mode == "RGBA" else 6, icc_profile=SRGB_ICC)
     elif fmt == "avif":
         img.save(path, "AVIF", quality=quality, icc_profile=SRGB_ICC)
     elif fmt == "png":
@@ -44,4 +46,6 @@ def save(img: Image.Image, path: Path, fmt: str, quality: int = 85) -> None:
 def source_format(src: Path) -> str:
     """Format matching the source file, used when the Convert step is switched off."""
     ext = src.suffix.lower()
-    return {".jpg": "jpg", ".jpeg": "jpg", ".png": "png", ".webp": "webp", ".avif": "avif"}.get(ext, "png")
+    # TIFF and BMP stay lossless (PNG); HEIC photos become JPG, the closest web format
+    return {".jpg": "jpg", ".jpeg": "jpg", ".png": "png", ".webp": "webp", ".avif": "avif",
+            ".heic": "jpg", ".heif": "jpg"}.get(ext, "png")

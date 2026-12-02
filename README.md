@@ -15,8 +15,8 @@ The app follows the four stages of the work, left to right:
 | **1 · Setup** → *Settings & preview* | Pick a preset or tick the steps. Then set the background, size and framing, and format. A live before/after preview updates as you change things; drag the handle to compare. Changes are saved to the project automatically. "Save as preset" stores your own combination. |
 | **2 · Process** | Process all images, only those not done yet with the current settings, or a selection. It shows a progress bar, the time left (based on how fast this PC really is), the last finished image and a log, and Cancel stops after the current image. The run carries on if you close or reload the page; open this stage again to see it. |
 | **3 · Check** → *Review* | Go through the results. You can filter by Not reviewed, Needs fix, Approved or Failed, and search by name. Click an image for a large before/after view and its details. Then **Approve** (A), **Needs fix** (F) with a note, or **Redo** it with the current settings (R), optionally redoing the AI cut-out as well. **← →** move between images, and approving or flagging moves on automatically. "Approve all shown" approves the whole current view. Re-processing an image resets its review. |
-| **3 · Check** → *Touch-up* | Fix cut-outs by hand. Paint **red** over what should go, such as a reflection, and **green** over parts of the product the AI missed (what you restore is kept, even by the Clean up step). Then click **Apply**: the cut-out is updated and the final image is re-made in about 2 s. **Undo last apply** reverses the last Apply, and **Reset to AI cut-out** goes back to the original AI result. **Approve & next** approves the image and moves to the next flagged one. You can show the cut-out on the project background or on a checkerboard, and the mouse wheel zooms in for small details. From Review, press **T** to open the current image here. |
-| **4 · Deliver** | Shows the total size saved. From here you can open the output folder, create before/after contact sheets, or export a CSV report. |
+| **3 · Check** → *Touch-up* | Fix cut-outs by hand. Paint **red** over what should go, such as a reflection, and **green** over parts of the product the AI missed (what you restore is kept, even by the Clean up step). Then click **Apply**: the cut-out is updated and the final image is re-made in about 2 s. **Undo** and **Redo** step back and forward through the last 10 applies, and **Reset to AI cut-out** goes back to the original AI result. **Approve & next** approves the image and moves to the next flagged one. You can show the cut-out on the project background or on a checkerboard, and the mouse wheel zooms in for small details. From Review, press **T** to open the current image here. |
+| **4 · Deliver** | Shows the total size saved. **Download as ZIP** packs all finished images (or only the approved ones) into one file to download, which works from any browser. You can also open the output folder, create before/after contact sheets, or export a CSV report. |
 | **⚙ App** | The app version, AI model status and location, and "Load AI model now". |
 
 The layout works from a large monitor down to a 768 px wide window: below about 1024 px the side panels stack above the images.
@@ -24,6 +24,8 @@ The layout works from a large monitor down to a 768 px wide window: below about 
 Each project lives in `projects/<name>/`. It holds the project settings, `status.json` (what's done and with which settings), thumbnails, previews, `review/` sheets and `report.csv`. Cut-outs and output go inside the project folder unless you choose other folders. The "Product Catalogue" project uses the existing `cutouts/` and `output/` folders.
 
 Automatic previews never start the slow AI cut-out. For an image that hasn't been cut out yet, click **Refresh preview**.
+
+Photos can be JPG, PNG, WebP, AVIF, TIFF, BMP or HEIC (iPhone). Colour profiles are converted to sRGB, and 16-bit images are handled.
 
 ## The five steps
 Run all five steps, or any combination of them.
@@ -33,7 +35,7 @@ Run all five steps, or any combination of them.
 | 1 | **Remove background** (`remove_bg`) | Cuts out the product with an AI model (BiRefNet). The results are cached in `cutouts/`. | about 30 s per image (AI) |
 | 2 | **Clean up** (`cleanup`) | Removes detached reflection pieces, and the dark fringes left by dark backdrops | fast |
 | 3 | **New background** (`background`) | Background: `grey` (Studio grey), `band` and `band_light` (Studio band 1 and 2), `light`, `floor` (Dark floor), `floor_deep` (Deep floor), `solid_grey`, `white`, `transparent` or `custom` colour, with an optional soft shadow | fast |
-| 4 | **Resize / frame** (`framing`) | A `square` canvas or the `original` shape, plus output size and product size. Cables cut off in the photo stay at the frame edge. | fast |
+| 4 | **Resize / frame** (`framing`) | A `square`, `4:5`, `3:4`, `2:3` or `16:9` canvas, or each photo's `original` shape, plus output size and product size. Cables cut off in the photo stay at the frame edge. | fast |
 | 5 | **Convert / compress** (`export`) | Output format `webp`, `avif`, `jpg` or `png`, and quality | fast |
 
 How the steps depend on each other:

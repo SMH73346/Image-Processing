@@ -5,7 +5,7 @@ import gradio as gr
 
 from core import cutout, validate
 from core.pipeline import process_image
-from core.projects import settings_hash
+from core.projects import review_state, settings_hash
 from core.sheets import thumbnail
 from ui import h
 from ui import layout as L
@@ -21,15 +21,6 @@ REVIEW_DETAIL = 1400
 REVIEW_KEYS = h.hint(
     f"Shortcuts: {h.kbd('A')} approve · {h.kbd('F')} needs fix · {h.kbd('R')} redo · {h.kbd('T')} touch up · "
     f"{h.kbd('←')} {h.kbd('→')} previous / next. Approving or flagging moves on to the next image.")
-
-
-def review_state(st: dict | None) -> str:
-    """'not_processed', 'failed', 'not_reviewed', 'needs_fix' or 'approved'."""
-    if not st:
-        return "not_processed"
-    if not st["ok"] or not Path(st["out"]).exists():
-        return "failed"
-    return st.get("review") or "not_reviewed"
 
 
 def review_items(filter_label: str, search: str) -> list[str]:

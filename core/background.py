@@ -6,14 +6,15 @@ from PIL import Image, ImageColor, ImageFilter
 
 
 def _grain(w: int, h: int) -> np.ndarray:
-    return np.random.default_rng(0).normal(0, 0.6, (h, w))  # anti-banding grain
+    # anti-banding grain; float32 halves the memory of the full-size arrays (same seed, same look)
+    return np.random.default_rng(0).normal(0, 0.6, (h, w)).astype(np.float32)
 
 
 def grey_background(w: int, h: int) -> Image.Image:
     """Mid-grey studio backdrop matched to the Transparent XL Phono photo: brightest in the
     centre (~160), falling off to darker left/right sides (~100) and slightly darker top/bottom."""
-    y = np.linspace(0.0, 1.0, h)[:, None]
-    x = np.linspace(0.0, 1.0, w)[None, :]
+    y = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+    x = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
 
     peak, peak_at = 161.0, 0.55
     centre = np.where(
@@ -32,8 +33,8 @@ def grey_background(w: int, h: int) -> Image.Image:
 def light_background(w: int, h: int) -> Image.Image:
     """Light-grey seamless sweep matched to the frontRow Reserve example: cooler/darker top,
     bright spot behind the product, slightly darker floor, gentle vignette."""
-    y = np.linspace(0.0, 1.0, h)[:, None]
-    x = np.linspace(0.0, 1.0, w)[None, :]
+    y = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+    x = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
 
     # vertical sweep: 214 at top -> 241 around 62% -> 229 at bottom
     top, peak, bottom, peak_at = 214.0, 241.0, 229.0, 0.62
@@ -55,8 +56,8 @@ def light_background(w: int, h: int) -> Image.Image:
 def band_background(w: int, h: int, peak: float = 161.0, depth: float = 62.0) -> Image.Image:
     """Studio grey turned on its side: a bright horizontal band through the middle, falling off
     to darker top/bottom edges, with only a slight darkening towards the left/right sides."""
-    y = np.linspace(0.0, 1.0, h)[:, None]
-    x = np.linspace(0.0, 1.0, w)[None, :]
+    y = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+    x = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
 
     across = depth * (np.abs(y - 0.5) / 0.5) ** 1.55               # dark falloff to top and bottom
     side = 0.15 * depth * (np.abs(x - 0.5) / 0.5) ** 2             # a hint of side falloff
@@ -76,7 +77,7 @@ SOLID_GREY = (150, 149, 147)                                # flat: brightest ba
 def floor_background(w: int, h: int, start: float = 0.61) -> Image.Image:
     """Flat off-white backdrop with a grey floor: from `start` (fraction of the height) it
     darkens smoothly, reaching the full floor grey only at the bottom edge."""
-    y = np.linspace(0.0, 1.0, h)[:, None]
+    y = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
     t = np.clip((y - start) / (1 - start), 0, 1)
     t = t ** 1.6                                                   # eases in: no visible line at `start`
     rgb = FLOOR_BASE + (FLOOR_GREY - FLOOR_BASE) * t[..., None] + (_grain(w, h) * (t > 0))[..., None]
@@ -86,7 +87,7 @@ def floor_background(w: int, h: int, start: float = 0.61) -> Image.Image:
 def deep_floor_background(w: int, h: int, start: float = 0.54) -> Image.Image:
     """Flat off-white backdrop with a deep floor: dark grey at the bottom edge, getting steadily
     lighter going up until it meets the backdrop at `start` (fraction of the height)."""
-    y = np.linspace(0.0, 1.0, h)[:, None]
+    y = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
     t = np.clip((y - start) / (1 - start), 0, 1)
     t = (t * t * (3 - 2 * t)) ** 0.6                               # soft onset, then darkens quickly
     rgb = FLOOR_BASE + (DEEP_FLOOR_GREY - FLOOR_BASE) * t[..., None] + (_grain(w, h) * (t > 0))[..., None]

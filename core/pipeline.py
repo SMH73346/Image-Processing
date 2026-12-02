@@ -10,7 +10,12 @@ from typing import Callable, Iterable
 from . import background, cleanup, color, cutout, export, framing, touchup
 from .settings import STEPS, Settings
 
-IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".avif"}
+from .color import HEIF
+
+# photos the app reads: the web formats, plus TIFF and BMP from scanners and editors, and HEIC/HEIF
+# from iPhones (when pillow-heif is installed)
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".avif", ".tif", ".tiff", ".bmp"} | (
+    {".heic", ".heif"} if HEIF else set())
 
 
 @dataclass
@@ -145,7 +150,8 @@ def process_image(src: Path, s: Settings, cache_dir: Path, out_dir: Path,
             rgba = cutout.load_cutout(cut_path, src)
 
             if s.has("cleanup"):
-                rgba = cleanup.clean_cutout(rgba, cutout.open_rgb(src), s.min_part, s.dark_bg_threshold,
+                # the cut-out holds the photo's own pixels: no need to decode the full photo again
+                rgba = cleanup.clean_cutout(rgba, rgba.convert("RGB"), s.min_part, s.dark_bg_threshold,
                                             keep=touchup.keep_mask(Path(cache_dir), src.stem, rgba.size))
 
             if s.has("framing"):

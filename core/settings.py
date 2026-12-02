@@ -12,7 +12,7 @@ STEPS = {
 
 BACKGROUNDS = ("grey", "band", "band_light", "light", "floor", "floor_deep", "solid_grey", "white", "transparent", "custom")
 FORMATS = ("webp", "avif", "jpg", "png")
-SHAPES = ("square", "original")
+SHAPES = ("square", "original", "4:5", "3:4", "2:3", "16:9")
 # Recommended quality per format. The scales differ: AVIF 60 is about the visual quality of WebP 85
 # at ~25% smaller files. PNG is lossless, so quality doesn't apply.
 DEFAULT_QUALITY = {"webp": 85, "avif": 60, "jpg": 90, "png": 100}
@@ -61,7 +61,7 @@ class Settings:
 
     # 4. resize / frame
     size: int = 2048               # long side of the output, in pixels
-    shape: str = "square"          # square | original
+    shape: str = "square"          # square | original | 4:5 | 3:4 | 2:3 | 16:9 (see framing.RATIOS)
     fill: float = 0.84             # product occupies at most this fraction of the canvas
     center_y: float = 0.52         # vertical centre of a free-standing product (0 = top, 1 = bottom)
     max_upscale: float = 2.5       # never enlarge the product more than this

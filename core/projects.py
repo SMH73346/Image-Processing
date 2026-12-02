@@ -124,13 +124,7 @@ class Project:
         names = {f.stem for f in self.images()}
         c = {"all": len(names), "not_reviewed": 0, "needs_fix": 0, "approved": 0, "failed": 0, "not_processed": 0}
         for stem in names:
-            st = status.get(stem)
-            if not st:
-                c["not_processed"] += 1
-            elif not st["ok"]:
-                c["failed"] += 1
-            else:
-                c[st.get("review") or "not_reviewed"] += 1
+            c[review_state(status.get(stem))] += 1
         return c
 
     def is_up_to_date(self, src: Path, s: Settings, status: dict | None = None) -> bool:
@@ -155,6 +149,16 @@ class Project:
         s = self.get_settings()
         fmt = s.format if s.has("export") else export.source_format(src)
         return export.output_path(self.out_dir, src, fmt, s.name_pattern)
+
+
+def review_state(st: dict | None) -> str:
+    """One image's state for Review: 'not_processed', 'failed' (including a result whose file is
+    gone), 'not_reviewed', 'needs_fix' or 'approved'. Counts and filters both use this."""
+    if not st:
+        return "not_processed"
+    if not st.get("ok") or not st.get("out") or not Path(st["out"]).exists():
+        return "failed"
+    return st.get("review") or "not_reviewed"
 
 
 def settings_hash(s: Settings) -> str:

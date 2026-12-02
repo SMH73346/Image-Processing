@@ -5,6 +5,18 @@ Versions follow `MAJOR.MINOR.PATCH`: fixes raise PATCH, new features raise MINOR
 
 ## [Unreleased]
 
+### More you can do
+- **Download as ZIP** in 4 · Deliver: all finished images, or only the approved ones, in one file. It works from any browser, not just through Explorer on this PC.
+- **Undo and Redo several steps** in Touch-up: the last 10 applies, per image. Older single-step histories keep working.
+- **More photo formats:** TIFF, BMP and HEIC (iPhone) photos are read like the others. With Convert off, TIFF and BMP are saved as PNG and HEIC as JPG.
+- **Aspect ratios:** besides Square and Original shape, the frame can be 4:5, 3:4, 2:3 or 16:9 (social posts, marketplace portrait images, banners).
+- **Delete a saved preset**, and a preset can no longer be overwritten by one whose name differs only in capitals or punctuation (`My Test` vs `my-test`).
+
+### Faster
+- Transparent WebP output is about 10× faster (method 5 instead of 6, about 1 KB larger at 2048 px).
+- Backgrounds use half the memory, and Clean up no longer decodes the full photo a second time.
+- Review's counts and filters use one rule, so an image whose result file was deleted counts as failed in both.
+
 ### The app is now Plinth
 - **New name and look:** Plinth, with its own logo and browser-tab icon, a warm amber accent on the dark studio background, and a slightly larger 14 px text size. Warnings are orange, so they don't look like the accent.
 - **Four stages instead of seven tabs:** 1 · Setup (Project, and Settings & preview), 2 · Process, 3 · Check (Review, and Touch-up), 4 · Deliver. ⚙ App sits apart on the right.
