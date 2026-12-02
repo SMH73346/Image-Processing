@@ -1,7 +1,9 @@
 """Step 1: AI background removal (rembg + BiRefNet). The model is loaded once and reused."""
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image
+
+from . import color
 
 _sessions = {}
 
@@ -19,7 +21,8 @@ def model_loaded(model: str = "birefnet-general") -> bool:
 
 
 def open_rgb(path: Path) -> Image.Image:
-    return ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+    """The photo upright, as 8-bit sRGB (colour profile and 16-bit handled, see core/color.py)."""
+    return color.open_image(path)
 
 
 def cut_out(src: Path, model: str = "birefnet-general", seg_max: int = 3000) -> Image.Image:
@@ -52,5 +55,24 @@ def is_cached(src: Path, cache_dir: Path) -> bool:
 
 
 def save_cutout(rgba: Image.Image, path: Path) -> None:
+    """Save a cut-out. Its pixels are sRGB; the embedded sRGB profile marks it as such, which
+    tells load_cutout() it was made by this version (older cut-outs carry no profile)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    rgba.save(path, optimize=False, compress_level=1)
+    rgba.save(path, optimize=False, compress_level=1, icc_profile=color.SRGB_ICC)
+
+
+def load_cutout(path: Path, src: Path) -> Image.Image:
+    """A cached cut-out as RGBA in sRGB. A cut-out made before colour management (no profile
+    embedded) from a photo with a wide-gamut profile is converted now, so old caches don't need
+    the slow AI again."""
+    with Image.open(path) as im:
+        im.load()
+        rgba = im.convert("RGBA")
+        tagged = bool(im.info.get("icc_profile"))
+    if not tagged:
+        icc = color.source_icc(src)
+        if icc:
+            rgba.info["icc_profile"] = icc
+            rgba = color.to_srgb(rgba, keep_alpha=True)
+    rgba.info.pop("icc_profile", None)
+    return rgba

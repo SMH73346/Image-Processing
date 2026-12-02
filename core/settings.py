@@ -17,6 +17,29 @@ SHAPES = ("square", "original")
 # at ~25% smaller files. PNG is lossless, so quality doesn't apply.
 DEFAULT_QUALITY = {"webp": 85, "avif": 60, "jpg": 90, "png": 100}
 
+# field: (min, max, type, label shown to the user)
+LIMITS = {
+    "seg_max": (256, 10000, int, "Cut-out resolution"),
+    "min_part": (0, 1, float, "Smallest kept piece"),
+    "dark_bg_threshold": (0, 255, int, "Dark backdrop threshold"),
+    "shadow_strength": (0, 3, float, "Shadow strength"),
+    "size": (16, 10000, int, "Output size"),
+    "fill": (0.1, 1, float, "Product size"),
+    "center_y": (0, 1, float, "Vertical position"),
+    "max_upscale": (1, 10, float, "Maximum enlargement"),
+    "edge_tol": (0, 0.1, float, "Edge tolerance"),
+    "quality": (1, 100, int, "Quality"),
+}
+
+
+def is_colour(value) -> bool:
+    from PIL import ImageColor
+    try:
+        ImageColor.getrgb(str(value))
+        return isinstance(value, str)
+    except ValueError:
+        return False
+
 
 @dataclass
 class Settings:
@@ -50,6 +73,30 @@ class Settings:
     format: str = "webp"           # webp | avif | jpg | png
     quality: int = 85
     name_pattern: str = "{name}"   # {name} = original file name without extension
+
+    def field_errors(self) -> list[str]:
+        """Every field checked against its type and allowed range (the one schema the GUI, the
+        command line and saved presets all go through). Plain-language messages; [] when fine."""
+        errors = []
+        for name, (lo, hi, kind, label) in LIMITS.items():
+            v = getattr(self, name)
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or (kind is int and v != int(v)):
+                errors.append(f"{label} must be a {'whole ' if kind is int else ''}number.")
+            elif not lo <= v <= hi:
+                errors.append(f"{label} must be between {lo:g} and {hi:g} (it is {v:g}).")
+        for name, allowed, label in (("background", BACKGROUNDS, "Background"), ("format", FORMATS, "Format"),
+                                     ("shape", SHAPES, "Shape")):
+            if getattr(self, name) not in allowed:
+                errors.append(f"{label} '{getattr(self, name)}' is not one of: {', '.join(allowed)}.")
+        for name, label in (("custom_color", "Custom colour"), ("pad_color", "Padding colour")):
+            if not is_colour(getattr(self, name)):
+                errors.append(f"{label} '{getattr(self, name)}' is not a colour (use e.g. #f2f2f2).")
+        for name in ("shadow", "keep_edges"):
+            if not isinstance(getattr(self, name), bool):
+                errors.append(f"'{name}' must be on or off.")
+        if not isinstance(self.steps, list):
+            errors.append("Steps must be a list.")
+        return errors
 
     def has(self, step: str) -> bool:
         return step in self.steps

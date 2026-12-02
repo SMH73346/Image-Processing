@@ -1,0 +1,153 @@
+"""What every screen shares: the open project, user-facing errors, labels, small formatters and the
+settings <-> widget mapping."""
+import os
+from dataclasses import replace
+from pathlib import Path
+
+import gradio as gr
+
+from core import STEPS, validate
+from core import cutout
+from core.projects import Project
+from core.settings import Settings
+from ui import h
+
+ROOT = Path(__file__).resolve().parent.parent
+MODEL_FILE = (Path(os.environ.get("REMBG_HOME", Path.home() / ".rembg"))  # the portable package sets REMBG_HOME
+              / "models" / "birefnet-general" / "birefnet-general.onnx")
+AI_SECONDS = 30            # rough time per AI cut-out on a typical laptop CPU
+PREVIEW_SIZE = 1024
+
+# labels shown in the UI <-> values used by core
+STEP_LABELS = {f"{i}. {label}": key for i, (key, label) in enumerate(STEPS.items(), 1)}
+BG_LABELS = {"Studio grey": "grey", "Studio band": "band", "Studio band 2": "band_light",
+             "Light grey": "light", "Dark floor": "floor", "Deep floor": "floor_deep", "Solid grey": "solid_grey",
+             "White": "white",
+             "Transparent": "transparent", "Custom colour": "custom"}
+SHAPE_LABELS = {"Square": "square", "Original shape": "original"}
+FMT_LABELS = {"WebP": "webp", "AVIF": "avif", "JPG": "jpg", "PNG": "png"}
+SIZES = [1024, 1600, 2048, 2560, 3000]
+
+
+def UserError(message: str) -> gr.Error:  # noqa: N802
+    """An expected message for the user (e.g. 'Nothing to undo'): shown in the app,
+    without a Python traceback in the console window."""
+    return gr.Error(message, print_exception=False)
+
+
+def inv(d: dict) -> dict:
+    return {v: k for k, v in d.items()}
+
+
+class AppState:
+    """The project open in the app. (A run's state lives in services.jobs, not here.)"""
+    project: Project | None = None
+
+
+APP = AppState()
+
+
+def need_project() -> Project:
+    if APP.project is None:
+        raise UserError("Open or create a project first (tab 1).")
+    return APP.project
+
+
+def find_source(p: Project, stem: str | None) -> Path | None:
+    """The source photo with this base name, or None."""
+    return next(iter(p.images([stem])), None) if stem else None
+
+
+def thumbs_dir(p: Project) -> Path:
+    return p.dir / "_thumbs"
+
+
+def fmt_time(sec: float) -> str:
+    sec = int(sec)
+    return f"{sec // 3600}:{sec % 3600 // 60:02d}:{sec % 60:02d}" if sec >= 3600 else f"{sec // 60}:{sec % 60:02d}"
+
+
+def kb(n: int) -> str:
+    return f"{n / 1024 / 1024:.1f} MB" if n >= 1024 * 1024 else f"{n // 1024} KB"
+
+
+def image_dims(path: Path) -> str:
+    """'W×H', or '?' when the file can't be read (it never stops the page)."""
+    from PIL import Image
+    try:
+        with Image.open(path) as im:
+            return f"{im.width}×{im.height}"
+    except Exception:
+        return "?"
+
+
+def framed_like(before: Path, after: Path) -> Path:
+    """Fit the original into the result's frame (on a neutral backing) so the before/after
+    slider lines up even when the shapes differ."""
+    from PIL import Image, ImageOps
+    with Image.open(after) as a_im:
+        size = a_im.size
+    with Image.open(before) as b_im:
+        b = ImageOps.contain(b_im.convert("RGB"), size)
+    canvas = Image.new("RGB", size, (38, 38, 38))
+    canvas.paste(b, ((size[0] - b.width) // 2, (size[1] - b.height) // 2))
+    dst = after.parent / f"{before.stem}.before.jpg"
+    canvas.save(dst, quality=88)
+    return dst
+
+
+# ------------------------------------------------------------------ header
+def header_html() -> str:
+    p = APP.project
+    if cutout.model_loaded():
+        model = ("ok", "AI model ready")
+    elif MODEL_FILE.exists():
+        model = ("warn", "AI model on disk · loads on first use")
+    else:
+        model = ("err", "AI model not downloaded")
+    return h.header(p.name if p else None, [("ok", "Offline"), model])
+
+
+# ------------------------------------------------------------------ settings <-> widgets
+def settings_to_values(s: Settings) -> list:
+    return [
+        [lbl for lbl, key in STEP_LABELS.items() if key in s.steps],
+        inv(BG_LABELS)[s.background], s.custom_color, s.shadow, s.shadow_strength,
+        inv(SHAPE_LABELS)[s.shape], s.size, round(s.fill * 100), s.max_upscale, s.keep_edges,
+        inv(FMT_LABELS)[s.format], s.quality, s.name_pattern,
+    ]
+
+
+def _whole_number(value, label: str) -> int:
+    try:
+        f = float(str(value).strip())
+        if f != int(f):
+            raise ValueError
+        return int(f)
+    except (TypeError, ValueError):
+        raise UserError(f"{label} must be a whole number, for example 2048. Settings not saved.")
+
+
+def values_to_settings(base: Settings, steps, bg, color, shadow, strength, shape, size, fill,
+                       upscale, keep_edges, fmt, quality, pattern) -> Settings:
+    """The widgets' values as Settings. Typed-in values that aren't numbers are refused with a
+    message (the schema in core.settings then checks ranges)."""
+    return replace(
+        base,
+        steps=[key for lbl, key in STEP_LABELS.items() if lbl in (steps or [])],
+        background=BG_LABELS[bg], custom_color=color or "#ffffff", shadow=bool(shadow),
+        shadow_strength=float(strength), shape=SHAPE_LABELS[shape],
+        size=_whole_number(size, "Output size"), fill=float(fill) / 100,
+        max_upscale=float(upscale), keep_edges=bool(keep_edges), format=FMT_LABELS[fmt],
+        quality=_whole_number(quality, "Quality"), name_pattern=(pattern or "{name}").strip() or "{name}",
+    )
+
+
+def issues_html(s: Settings) -> str:
+    """Validation errors and warnings as notes ('' when there are none)."""
+    errors, warnings = validate(s)
+    return h.join(*[h.msg(h.esc(e), "err") for e in errors], *[h.msg(h.esc(w), "warn") for w in warnings])
+
+
+def validation_md(s: Settings) -> str:
+    return issues_html(s) or h.msg("Settings saved")

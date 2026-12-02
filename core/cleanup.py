@@ -37,9 +37,15 @@ def clean_alpha(alpha: np.ndarray, rgb: np.ndarray, min_part: float = 0.03,
 
 
 def clean_cutout(rgba: Image.Image, original: Image.Image, min_part: float = 0.03,
-                 dark_bg_threshold: int = 150) -> Image.Image:
-    """Apply clean_alpha to an RGBA cut-out, using the original photo to judge the backdrop."""
+                 dark_bg_threshold: int = 150, keep: np.ndarray | None = None) -> Image.Image:
+    """Apply clean_alpha to an RGBA cut-out, using the original photo to judge the backdrop.
+    keep (0..1 per pixel, from Touch-up's green brush) marks what the user restored by hand:
+    those pixels keep their alpha whatever the clean-up would do."""
     rgb = np.asarray(original.convert("RGB").resize(rgba.size))
     arr = np.asarray(rgba.convert("RGBA")).copy()
+    before = arr[..., 3].copy()
     arr[..., 3] = clean_alpha(arr[..., 3], rgb, min_part, dark_bg_threshold)
+    if keep is not None and keep.shape == before.shape:
+        protected = (before.astype(np.float32) * keep + 0.5).astype(np.uint8)
+        arr[..., 3] = np.maximum(arr[..., 3], protected)
     return Image.fromarray(arr, "RGBA")

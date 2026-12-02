@@ -4,6 +4,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+from . import color
+
 
 def thumbnail_path(path: Path, thumbs_dir: Path, size: int = 320) -> Path:
     """Where the thumbnail of `path` is cached. The name includes a hash of the full path, so a
@@ -22,12 +24,11 @@ def thumbnail(path: Path, thumbs_dir: Path, size: int = 320) -> Path:
     try:
         if dst.exists() and dst.stat().st_mtime >= path.stat().st_mtime:
             return dst
-        with Image.open(path) as src:
-            im = ImageOps.exif_transpose(src)
-            im.thumbnail((size, size), Image.LANCZOS)
-            if im.mode in ("RGBA", "LA", "P", "PA"):
-                im = on_checkerboard(im.convert("RGBA"))
-            im = im.convert("RGB")
+        im = color.open_image(path, keep_alpha=True)  # sRGB, so previews match the output
+        im.thumbnail((size, size), Image.LANCZOS)
+        if im.mode == "RGBA":
+            im = on_checkerboard(im)
+        im = im.convert("RGB")
     except Exception:
         return unreadable_placeholder(thumbs_dir, size)
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -92,9 +93,9 @@ def contact_sheets(pairs: list[tuple[Path, Path]], out_dir: Path, cell: int = 30
             y0 = gap + (i // per_row) * (tile_h + gap)
             draw.rectangle((x0 - 1, y0 - 1, x0 + tile_w, y0 + tile_h), fill="white")
             for col, path in enumerate((src, out)):
-                im = ImageOps.contain(ImageOps.exif_transpose(Image.open(path)), (cell, cell))
-                if im.mode in ("RGBA", "LA", "P"):
-                    im = on_checkerboard(im.convert("RGBA"))
+                im = ImageOps.contain(color.open_image(path, keep_alpha=True), (cell, cell))
+                if im.mode == "RGBA":
+                    im = on_checkerboard(im)
                 sheet.paste(im.convert("RGB"), (x0 + col * (cell + 4) + (cell - im.width) // 2,
                                                 y0 + (cell - im.height) // 2))
             draw.text((x0 + 4, y0 + cell + 5), f"{s + i + 1}. {Path(src).stem}", fill="black", font=font)

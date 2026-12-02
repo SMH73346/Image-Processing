@@ -6,9 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
 
-from PIL import Image, ImageOps
 
-from . import background, cleanup, cutout, export, framing, touchup
+from . import background, cleanup, color, cutout, export, framing, touchup
 from .settings import STEPS, Settings
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".avif"}
@@ -106,6 +105,7 @@ def validate(s: Settings) -> tuple[list[str], list[str]]:
         errors.append(f"Unknown step(s): {', '.join(unknown)}")
     if not s.steps:
         errors.append("Select at least one step.")
+    errors += s.field_errors()
     pattern_error = check_name_pattern(s.name_pattern)
     if pattern_error:
         errors.append(pattern_error)
@@ -119,6 +119,9 @@ def validate(s: Settings) -> tuple[list[str], list[str]]:
         warnings.append("The shadow will be saved as a semi-transparent layer.")
     if not s.has("export"):
         warnings.append("Convert is off: images are saved in their original format at high quality.")
+    if s.has("remove_bg") and s.has("framing") and isinstance(s.size, int) and s.size > s.seg_max:
+        warnings.append(f"The output ({s.size} px) is larger than the cut-out ({s.seg_max} px), "
+                        "so large photos are enlarged slightly.")
     return errors, warnings
 
 
@@ -139,10 +142,11 @@ def process_image(src: Path, s: Settings, cache_dir: Path, out_dir: Path,
                 res.used_ai = True
             if not cut_path.exists():
                 raise RuntimeError("no saved cut-out; turn on Remove background")
-            rgba = Image.open(cut_path).convert("RGBA")
+            rgba = cutout.load_cutout(cut_path, src)
 
             if s.has("cleanup"):
-                rgba = cleanup.clean_cutout(rgba, cutout.open_rgb(src), s.min_part, s.dark_bg_threshold)
+                rgba = cleanup.clean_cutout(rgba, cutout.open_rgb(src), s.min_part, s.dark_bg_threshold,
+                                            keep=touchup.keep_mask(Path(cache_dir), src.stem, rgba.size))
 
             if s.has("framing"):
                 cw, ch = framing.canvas_size(rgba.width, rgba.height, s.size, s.shape)
@@ -156,9 +160,7 @@ def process_image(src: Path, s: Settings, cache_dir: Path, out_dir: Path,
             else:
                 img = layer  # transparent cut-out
         else:
-            img = ImageOps.exif_transpose(Image.open(src))
-            has_alpha = img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info)
-            img = img.convert("RGBA" if has_alpha else "RGB")
+            img = color.open_image(src, keep_alpha=True)  # upright, 8-bit sRGB, alpha kept
             if s.has("framing"):
                 img = framing.frame_image(img, s.size, s.shape, s.pad_color)
 

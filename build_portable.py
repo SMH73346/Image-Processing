@@ -20,6 +20,7 @@ SYSTEM32 = Path(r"C:\Windows\System32")
 # Visual C++ runtime, shipped next to python.exe so PCs without the VC++ redistributable work too.
 VC_RUNTIME = ["msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "vcruntime140.dll", "vcruntime140_1.dll",
               "concrt140.dll", "vcomp140.dll"]
+APP_DIRS = ["core", "screens", "services", "ui"]
 APP_FILES = ["app.py", "process.py", "compare.py", "README.md", "CHANGELOG.md", "TEST-CHECKLIST.md", "requirements.txt"]
 SKIP_PY_DIRS = {"Doc", "include", "libs", "Scripts"}    # not needed to run
 SKIP_NAMES = shutil.ignore_patterns("__pycache__", "*.pyc", "test", "tests", "idle_test")
@@ -116,11 +117,11 @@ def build(out: Path) -> Path:
         if (SYSTEM32 / dll).exists():
             shutil.copy2(SYSTEM32 / dll, py / dll)
 
-    print("App         core\\, ui\\, " + ", ".join(APP_FILES))
+    print("App         " + ", ".join(d + "\\" for d in APP_DIRS) + ", " + ", ".join(APP_FILES))
     app = out / "app"
     app.mkdir()
-    shutil.copytree(HERE / "core", app / "core", ignore=SKIP_NAMES)
-    shutil.copytree(HERE / "ui", app / "ui", ignore=SKIP_NAMES)  # theme, styles, icons and fonts
+    for d in APP_DIRS:  # processing, the screens, the run service, and the look (theme, icons, fonts)
+        shutil.copytree(HERE / d, app / d, ignore=SKIP_NAMES)
     for f in APP_FILES:
         shutil.copy2(HERE / f, app / f)
     if (HERE / "presets").exists():
