@@ -1,4 +1,6 @@
 """Runs the selected steps for one image or a whole batch."""
+import os
+import string
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +33,61 @@ def find_images(src_dir: Path, only: Iterable[str] | None = None) -> list[Path]:
     return files
 
 
+def same_name_files(src: Path) -> list[Path]:
+    """Other supported images in the same folder with the same base name (e.g. dup.png next to
+    dup.jpg). Cut-outs, outputs and status are keyed by the base name, so these would overwrite
+    each other."""
+    src = Path(src)
+    found = []
+    for ext in sorted(IMAGE_EXTS):
+        for variant in {ext, ext.upper()}:
+            q = src.with_suffix(variant)
+            try:
+                if q.exists() and not os.path.samefile(q, src) and q not in found:
+                    found.append(q)
+            except OSError:
+                continue
+    if found:  # rare: list the folder once to report the names as they are spelled on disk
+        actual = {p.name.lower(): p for p in src.parent.iterdir()}
+        found = [actual.get(q.name.lower(), q) for q in found]
+    return found
+
+
+def duplicate_names(files: Iterable[Path]) -> dict[str, list[str]]:
+    """{base name: [file names]} for every base name used by more than one file."""
+    groups: dict[str, list[str]] = {}
+    for f in files:
+        groups.setdefault(Path(f).stem.lower(), []).append(Path(f).name)
+    return {stem: names for stem, names in groups.items() if len(names) > 1}
+
+
+# characters Windows doesn't allow in file names, plus path separators
+_BAD_NAME_CHARS = set('<>:"|?*/\\')
+
+
+def check_name_pattern(pattern: str) -> str | None:
+    """Why the output file name pattern can't be used, or None if it is fine. The only field is
+    {name}; the result must stay a plain file name inside the output folder."""
+    if not pattern or not pattern.strip():
+        return "The file name pattern is empty."
+    try:
+        fields = list(string.Formatter().parse(pattern))
+    except ValueError as e:
+        return f"The file name pattern has an unmatched brace ({e})."
+    names = [f for _, f, _, _ in fields if f is not None]
+    if "name" not in names:
+        return "The file name pattern must contain {name}, or every image is saved to the same file."
+    for _, field, spec, conv in fields:
+        if field is not None and (field != "name" or spec or conv):
+            return f"The file name pattern can only use {{name}}, not {{{field}{'!' + conv if conv else ''}{':' + spec if spec else ''}}}."
+    bad = sorted(_BAD_NAME_CHARS & set(pattern))
+    if bad:
+        return f"The file name pattern can't contain {' '.join(bad)} (no folders or special characters)."
+    if ".." in pattern or pattern.strip() != pattern or pattern.endswith("."):
+        return "The file name pattern can't contain '..' or start or end with spaces or a dot."
+    return None
+
+
 def needs_cutout(s: Settings) -> bool:
     return s.has("remove_bg") or s.has("cleanup") or s.has("background")
 
@@ -49,6 +106,9 @@ def validate(s: Settings) -> tuple[list[str], list[str]]:
         errors.append(f"Unknown step(s): {', '.join(unknown)}")
     if not s.steps:
         errors.append("Select at least one step.")
+    pattern_error = check_name_pattern(s.name_pattern)
+    if pattern_error:
+        errors.append(pattern_error)
     fmt = s.format if s.has("export") else None
     if result_is_transparent(s) and fmt == "jpg":
         errors.append("JPG can't be transparent. Choose PNG, WebP or AVIF, or pick a background.")
@@ -67,6 +127,10 @@ def process_image(src: Path, s: Settings, cache_dir: Path, out_dir: Path,
     t0 = time.time()
     res = ImageResult(src=src)
     try:
+        twins = same_name_files(src)
+        if twins:
+            raise RuntimeError(f"Another photo has the same name ({', '.join(t.name for t in twins)}). "
+                               "Rename one of them: they would overwrite each other's result.")
         if needs_cutout(s):
             cut_path = cutout.cached_cutout(src, cache_dir)
             if s.has("remove_bg") and (force_recut or not cutout.is_cached(src, cache_dir)):

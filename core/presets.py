@@ -1,9 +1,9 @@
 """Built-in and user-saved presets (a named Settings)."""
-import json
 import re
 from pathlib import Path
 
 from .settings import Settings
+from .storage import read_json, write_json
 
 PRESET_DIR = Path(__file__).resolve().parent.parent / "presets"
 
@@ -25,6 +25,11 @@ _BUILTIN = {
 }
 
 
+def _dir(preset_dir: Path | None) -> Path:
+    # looked up at call time (not as a default argument), so PRESET_DIR can be redirected
+    return Path(preset_dir) if preset_dir is not None else PRESET_DIR
+
+
 def builtin_presets() -> dict[str, Settings]:
     return {name: Settings.from_dict(d) for name, d in _BUILTIN.items()}
 
@@ -33,29 +38,45 @@ def _slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "preset"
 
 
-def list_presets(preset_dir: Path = PRESET_DIR) -> list[str]:
+def _read(path: Path) -> dict | None:
+    """A saved preset file, or None if it can't be used (a broken file never stops the app)."""
+    try:
+        data = read_json(path)
+        if isinstance(data, dict) and isinstance(data.get("settings"), dict):
+            return data
+    except Exception:
+        pass
+    print(f"Warning: skipped a preset file that can't be read: {path}")
+    return None
+
+
+def list_presets(preset_dir: Path | None = None) -> list[str]:
+    preset_dir = _dir(preset_dir)
     names = list(_BUILTIN)
     if preset_dir.exists():
         for p in sorted(preset_dir.glob("*.json")):
-            name = json.loads(p.read_text(encoding="utf-8")).get("name", p.stem)
+            data = _read(p)
+            if data is None:
+                continue
+            name = data.get("name", p.stem)
             if name not in names:
                 names.append(name)
     return names
 
 
-def load_preset(name: str, preset_dir: Path = PRESET_DIR) -> Settings:
+def load_preset(name: str, preset_dir: Path | None = None) -> Settings:
     if name in _BUILTIN:
         return Settings.from_dict(_BUILTIN[name])
-    path = preset_dir / f"{_slug(name)}.json"
-    if not path.exists():
+    path = _dir(preset_dir) / f"{_slug(name)}.json"
+    data = _read(path) if path.exists() else None
+    if data is None:
         raise KeyError(f"preset not found: {name}")
-    return Settings.from_dict(json.loads(path.read_text(encoding="utf-8"))["settings"])
+    return Settings.from_dict(data["settings"])
 
 
-def save_preset(name: str, settings: Settings, preset_dir: Path = PRESET_DIR) -> Path:
+def save_preset(name: str, settings: Settings, preset_dir: Path | None = None) -> Path:
     if name in _BUILTIN:
         raise ValueError(f"'{name}' is a built-in preset; choose another name")
-    preset_dir.mkdir(parents=True, exist_ok=True)
-    path = preset_dir / f"{_slug(name)}.json"
-    path.write_text(json.dumps({"name": name, "settings": settings.to_dict()}, indent=2), encoding="utf-8")
+    path = _dir(preset_dir) / f"{_slug(name)}.json"
+    write_json(path, {"name": name, "settings": settings.to_dict()})
     return path

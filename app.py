@@ -15,7 +15,7 @@ import gradio as gr
 
 from core import __version__, STEPS, list_presets, load_preset, run_batch, save_preset, validate
 from core import cutout
-from core.pipeline import process_image
+from core.pipeline import duplicate_names, process_image
 from core.projects import PROJECTS_DIR, Project, create_project, list_projects, load_project, settings_hash
 from core.settings import DEFAULT_QUALITY, Settings
 from core.sheets import contact_sheets, thumbnail
@@ -129,6 +129,11 @@ def project_summary(p: Project | None) -> str:
         return h.note(f"Source folder not found: {h.code(p.src)}", "warn")
     c = p.scan()
     todo_ai = c["images"] - c["cut_out"]
+    dups = duplicate_names(p.images())
+    dup_note = h.note(
+        "These photos share a name, so they would overwrite each other's result. They are skipped "
+        "until you rename one of each: " + ", ".join(h.code(" + ".join(n)) for n in dups.values()) + ".",
+        "warn") if dups else ""
     counts = (f"{h.b(c['images'])} images found · {h.b(c['cut_out'])} already cut out · "
               f"{h.b(c['up_to_date'])} done with the current settings"
               + (f" · {h.span(h.b(c['failed']) + ' failed', 'err-t')}" if c["failed"] else ""))
@@ -136,7 +141,7 @@ def project_summary(p: Project | None) -> str:
         h.heading(p.name), h.para(counts, "muted"),
         h.path_rows([("Source:", p.src_dir), ("Output:", p.out_dir), ("Cut-out cache:", p.cache_dir)]),
         h.note(f"{todo_ai} image(s) still need the AI cut-out (about {fmt_time(todo_ai * AI_SECONDS)}).",
-               "info", "sparkle") if todo_ai else "")
+               "info", "sparkle") if todo_ai else "", dup_note)
 
 
 def project_gallery(p: Project | None, n: int = 36) -> list:
@@ -314,7 +319,8 @@ def progress_html(done: int, total: int, failed: int, elapsed: float, eta: float
 def start_run(scope, selected, recut):
     p = need_project()
     if APP.running:
-        raise UserError("A run is already in progress.")
+        raise UserError("A run is already in progress. It keeps going even if this page was reloaded: "
+                        "wait for it to finish, or click Cancel.")
     s = p.get_settings()
     errors, _ = validate(s)
     if errors:
@@ -322,12 +328,21 @@ def start_run(scope, selected, recut):
     files = files_for(scope, selected, p)
     if not files:
         yield (progress_html(0, 0, 0, 0, None, "Nothing to process for this selection."),
-               None, h.log([]), gr.update(interactive=True), gr.update(interactive=False), header_html())
+               None, h.log([]), gr.update(interactive=True), gr.update(), header_html())
         return
 
     APP.cancel.clear()
     APP.running = True
     q: queue.Queue = queue.Queue()
+
+    def on_result(i, n, r):
+        # Recorded here, in the worker, so results are saved even if the browser tab is closed or
+        # reloaded while the run goes on (the page only displays progress).
+        try:
+            p.record([r], s)
+        except Exception as e:
+            q.put(("err", f"Couldn't save the status of {r.src.name}: {e}"))
+        q.put(("res", r))
 
     def worker():
         try:
@@ -336,66 +351,69 @@ def start_run(scope, selected, recut):
                 q.put(("msg", "Loading the AI model (about 10 s, first time only)…"))
                 cutout.load_model(s.model)
                 q.put(("model",))
-            run_batch(files, s, p.cache_dir, p.out_dir, recut,
-                      on_progress=lambda i, n, r: q.put(("res", r)), should_cancel=APP.cancel.is_set)
+            run_batch(files, s, p.cache_dir, p.out_dir, recut, on_progress=on_result,
+                      should_cancel=APP.cancel.is_set)
         except Exception as e:
             q.put(("err", str(e)))
         finally:
+            APP.running = False  # the run ends when the worker ends, not when the page stops listening
             q.put(("end",))
 
     t0 = time.time()
-    threading.Thread(target=worker, daemon=True).start()
+    try:
+        threading.Thread(target=worker, daemon=True).start()
+    except Exception:
+        APP.running = False
+        raise
     done = failed = 0
     log: list[tuple[str, str]] = []  # (tone, text) for h.log
     current = None
     label = "Starting…"
     finished = False
-    try:
-        while not finished:
-            try:
-                item = q.get(timeout=0.5)
-            except queue.Empty:
-                item = None
-            while item is not None:
-                kind = item[0]
-                if kind == "msg":
-                    label = item[1]
-                elif kind == "res":
-                    r = item[1]
-                    done += 1
-                    p.record([r], s)
-                    if r.ok:
-                        current = str(thumbnail(r.out, thumbs_dir(p), 512))
-                        log.append(("ok", f"{r.src.name} → {r.out.name} ({r.message}, {r.seconds:.0f}s"
-                                          f"{', AI' if r.used_ai else ''})"))
-                    else:
-                        failed += 1
-                        log.append(("err", f"{r.src.name}: {r.message}"))
-                    nxt = files[done].name if done < len(files) else ""
-                    label = f"Working on {nxt}…" if nxt else "Finishing…"
-                elif kind == "err":
-                    log.append(("err", f"Error: {item[1]}"))
-                elif kind == "end":
-                    finished = True
-                item = q.get_nowait() if not q.empty() else None
-            elapsed = time.time() - t0
-            eta = elapsed / done * (len(files) - done) if done and not finished else None
-            if finished:
-                if APP.cancel.is_set() and done < len(files):
-                    label = f"Cancelled after {done} image(s)."
+    while not finished:
+        try:
+            item = q.get(timeout=0.5)
+        except queue.Empty:
+            item = None
+        while item is not None:
+            kind = item[0]
+            if kind == "msg":
+                label = item[1]
+            elif kind == "res":
+                r = item[1]
+                done += 1
+                if r.ok:
+                    current = str(thumbnail(r.out, thumbs_dir(p), 512))
+                    log.append(("ok", f"{r.src.name} → {r.out.name} ({r.message}, {r.seconds:.0f}s"
+                                      f"{', AI' if r.used_ai else ''})"))
                 else:
-                    label = f"Finished: {done - failed} done, {failed} failed. Go to Review or Export."
-            yield (progress_html(done, len(files), failed, elapsed, eta, label, busy=not finished), current,
-                   h.log(log[-300:]), gr.update(interactive=finished),
-                   gr.update(interactive=not finished), header_html())
-    finally:
-        APP.running = False
+                    failed += 1
+                    log.append(("err", f"{r.src.name}: {r.message}"))
+                nxt = files[done].name if done < len(files) else ""
+                label = f"Working on {nxt}…" if nxt else "Finishing…"
+            elif kind == "err":
+                log.append(("err", f"Error: {item[1]}"))
+            elif kind == "end":
+                finished = True
+            item = q.get_nowait() if not q.empty() else None
+        elapsed = time.time() - t0
+        eta = elapsed / done * (len(files) - done) if done and not finished else None
+        if finished:
+            if APP.cancel.is_set() and done < len(files):
+                label = f"Cancelled after {done} image(s)."
+            else:
+                label = f"Finished: {done - failed} done, {failed} failed. Go to Review or Export."
+        yield (progress_html(done, len(files), failed, elapsed, eta, label, busy=not finished), current,
+               h.log(log[-300:]), gr.update(interactive=finished),
+               gr.update(), header_html())
 
 
 def cancel_run():
     if APP.running:
         APP.cancel.set()
         gr.Info("Cancelling after the current image…")
+    else:
+        gr.Info("Nothing is running.")
 
 
 def open_folder(kind: str):
@@ -471,6 +489,16 @@ def review_gallery(items: list[str], current: str | None = None):
     return gr.update(value=value, selected_index=idx)
 
 
+def image_dims(path: Path) -> str:
+    """'W×H', or '?' when the file can't be read (it never stops the page)."""
+    from PIL import Image
+    try:
+        with Image.open(path) as im:
+            return f"{im.width}×{im.height}"
+    except Exception:
+        return "?"
+
+
 def review_detail(stem: str | None):
     """Big before/after, info and note for one image."""
     p = APP.project
@@ -487,14 +515,10 @@ def review_detail(stem: str | None):
         info = h.join(h.heading(stem, mono=True), h.msg(h.esc(msg), "err"))
         return (str(before), str(before)), f"<div class='gstack'>{info}</div>", (st or {}).get("note", ""), stem
 
-    from PIL import Image
     out = Path(st["out"])
     after = thumbnail(out, thumbs_dir(p), REVIEW_DETAIL)
     before = framed_like(thumbnail(src, thumbs_dir(p), REVIEW_DETAIL), after)
-    with Image.open(out) as im:
-        out_dims = f"{im.width}×{im.height}"
-    with Image.open(src) as im:
-        src_dims = f"{im.width}×{im.height}"
+    out_dims, src_dims = image_dims(out), image_dims(src)
     label = {"approved": "✓ Approved", "needs_fix": "⚠ Needs fix", "not_reviewed": "Not reviewed"}[state]
     stale = "" if st["settings"] == settings_hash(p.get_settings()) else \
         h.msg("Made with different settings than the current ones. Redo to update it.", "warn")
@@ -920,7 +944,8 @@ def build() -> gr.Blocks:
                         run_md = L.html()
                         with L.actions():
                             start_btn = L.button("Start", icon="play", variant="primary")
-                            cancel_btn = L.button("Cancel", icon="stop", variant="stop", interactive=False)
+                            # Cancel stays clickable: after a page reload it is the only way to stop a run still going
+                            cancel_btn = L.button("Cancel", icon="stop", variant="stop")
                         L.button("Open output folder", icon="folder", full=True).click(lambda: open_folder("output"))
                     with L.column(scale=3):
                         prog = L.html(progress_html(0, 0, 0, 0, None, "Press Start to process the images."))
@@ -1047,7 +1072,7 @@ def build() -> gr.Blocks:
         start_btn.click(start_run, [scope, selected, recut],
                         [prog, current_img, log_box, start_btn, cancel_btn, header],
                         concurrency_id="run").then(
-            lambda: (gr.update(interactive=True), gr.update(interactive=False)), None, [start_btn, cancel_btn]
+            lambda: gr.update(interactive=True), None, start_btn
         ).then(run_summary, [scope, selected, recut], run_md)
         cancel_btn.click(cancel_run, None, None, queue=False)
 

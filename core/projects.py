@@ -2,16 +2,20 @@
 import hashlib
 import json
 import re
+import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from . import cutout, export
+from .storage import read_json, write_json
 from .pipeline import ImageResult, find_images
 from .settings import Settings
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECTS_DIR = ROOT / "projects"
+# status.json is read-modified-written by the run worker and by Review at the same time: one lock
+_STATUS_LOCK = threading.RLock()
 
 
 def slugify(name: str) -> str:
@@ -61,7 +65,7 @@ class Project:
     def save(self) -> None:
         self.updated = time.time()
         self.dir.mkdir(parents=True, exist_ok=True)
-        (self.dir / "project.json").write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
+        write_json(self.dir / "project.json", asdict(self))
 
     # ---------------------------------------------------------- status per image
     @property
@@ -69,48 +73,51 @@ class Project:
         return self.dir / "status.json"
 
     def load_status(self) -> dict:
-        if self.status_path.exists():
-            return json.loads(self.status_path.read_text(encoding="utf-8"))
-        return {}
+        with _STATUS_LOCK:
+            status = read_json(self.status_path, {})
+        return status if isinstance(status, dict) else {}
 
     def _write_status(self, status: dict) -> None:
-        self.dir.mkdir(parents=True, exist_ok=True)
-        self.status_path.write_text(json.dumps(status, indent=1), encoding="utf-8")
+        with _STATUS_LOCK:
+            write_json(self.status_path, status, indent=1)
 
     def record(self, results: list[ImageResult], s: Settings) -> None:
         """Store run results. A re-processed image is a new result, so its review resets
         (the note is kept, since it usually describes what still needs doing)."""
-        status = self.load_status()
         h = settings_hash(s)
-        for r in results:
-            old = status.get(r.src.stem, {})
-            status[r.src.stem] = {
-                "src": str(r.src), "out": str(r.out) if r.out else "", "ok": r.ok,
-                "message": r.message, "seconds": round(r.seconds, 1), "at": time.time(), "settings": h,
-                "review": "", "note": old.get("note", ""),
-                "touched": False if r.used_ai else old.get("touched", False),  # a new AI cut-out replaces edits
-            }
-        self._write_status(status)
+        with _STATUS_LOCK:
+            status = self.load_status()
+            for r in results:
+                old = status.get(r.src.stem, {})
+                status[r.src.stem] = {
+                    "src": str(r.src), "out": str(r.out) if r.out else "", "ok": r.ok,
+                    "message": r.message, "seconds": round(r.seconds, 1), "at": time.time(), "settings": h,
+                    "review": "", "note": old.get("note", ""),
+                    "touched": False if r.used_ai else old.get("touched", False),  # a new AI cut-out replaces edits
+                }
+            self._write_status(status)
 
     def mark_touched(self, stem: str, touched: bool = True) -> None:
-        status = self.load_status()
-        if stem in status:
-            status[stem]["touched"] = touched
-            self._write_status(status)
+        with _STATUS_LOCK:
+            status = self.load_status()
+            if stem in status:
+                status[stem]["touched"] = touched
+                self._write_status(status)
 
     def set_review(self, stems: list[str], review: str | None = None, note: str | None = None) -> None:
         """review: 'approved', 'needs_fix' or '' (not reviewed)."""
         if review not in (None, "", "approved", "needs_fix"):
             raise ValueError(f"unknown review state: {review}")
-        status = self.load_status()
-        for stem in stems:
-            if stem not in status:
-                continue
-            if review is not None:
-                status[stem]["review"] = review
-            if note is not None:
-                status[stem]["note"] = note
-        self._write_status(status)
+        with _STATUS_LOCK:
+            status = self.load_status()
+            for stem in stems:
+                if stem not in status:
+                    continue
+                if review is not None:
+                    status[stem]["review"] = review
+                if note is not None:
+                    status[stem]["note"] = note
+            self._write_status(status)
 
     def review_counts(self) -> dict:
         status = self.load_status()
@@ -159,15 +166,16 @@ def list_projects() -> list[Project]:
     if PROJECTS_DIR.exists():
         for p in PROJECTS_DIR.glob("*/project.json"):
             try:
-                projects.append(Project(**json.loads(p.read_text(encoding="utf-8"))))
+                projects.append(Project(**read_json(p)))
             except Exception:
-                continue  # skip broken project files
+                print(f"Warning: skipped a project that can't be read: {p}")
+                continue
     return sorted(projects, key=lambda p: p.updated, reverse=True)
 
 
 def load_project(name_or_slug: str) -> Project:
     path = PROJECTS_DIR / slugify(name_or_slug) / "project.json"
-    return Project(**json.loads(path.read_text(encoding="utf-8")))
+    return Project(**read_json(path))
 
 
 def create_project(name: str, src: str, out: str = "", cache: str = "", preset: str = "Shopify product",

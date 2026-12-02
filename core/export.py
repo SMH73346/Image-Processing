@@ -7,7 +7,17 @@ EXTENSIONS = {"webp": ".webp", "avif": ".avif", "jpg": ".jpg", "png": ".png"}
 
 
 def output_path(out_dir: Path, src: Path, fmt: str, name_pattern: str = "{name}") -> Path:
-    return out_dir / (name_pattern.format(name=src.stem) + EXTENSIONS[fmt])
+    """The output file for `src`. Refuses a name that would land outside out_dir (see
+    pipeline.check_name_pattern, which explains the problem to the user before a run)."""
+    from .pipeline import check_name_pattern
+    problem = check_name_pattern(name_pattern)
+    if problem:
+        raise ValueError(problem)
+    out_dir = Path(out_dir)
+    path = out_dir / (name_pattern.format(name=src.stem) + EXTENSIONS[fmt])
+    if path.resolve().parent != out_dir.resolve():
+        raise ValueError(f"The output name '{path.name}' would be saved outside the output folder.")
+    return path
 
 
 def save(img: Image.Image, path: Path, fmt: str, quality: int = 85) -> None:

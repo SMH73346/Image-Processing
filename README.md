@@ -114,6 +114,16 @@ The build includes any presets saved in `presets/`, but not your projects.
 3. Double-click `Setup.bat`. It creates `.venv`, installs the libraries in `requirements.txt` and downloads the AI model. This takes about 1 GB, one time only, and stores the model in `%USERPROFILE%\.rembg`.
 4. After that, it works offline.
 
+## Tests
+The tests need no AI model and no photos (they make small images in code), and never touch your `projects/` or `presets/` folders.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt     # once
+.\.venv\Scripts\python.exe -m pytest
+```
+
+`tests/golden/` holds reference outputs. If you change how images look on purpose, refresh them with `pytest tests/test_pipeline.py --update-golden` and check the new images before committing.
+
 ## How it was made
 I built this with AI assistance (Claude Code). I decided the design and the approach: what the
 tool does, the six-tab workflow, the processing steps and how they fit together. The AI helped
