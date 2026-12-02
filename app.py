@@ -1,4 +1,4 @@
-"""Product Image Studio - local GUI (Gradio). Start with Start.bat or: .venv\\Scripts\\python.exe app.py
+"""Plinth - local GUI (Gradio). Start with Start.bat or: .venv\\Scripts\\python.exe app.py
 
 This file only puts the screens together and starts the server. Each tab lives in screens/
 (handlers, layout and wiring), the look in ui/, the processing in core/, and the batch run in
@@ -16,33 +16,38 @@ import gradio as gr
 from screens import about, export, project, review, run, settings, touchup
 from screens.common import header_html
 from ui import THEME, assets
+from ui.theme import BRAND
 from ui import layout as L
 
 ROOT = Path(__file__).resolve().parent
+FAVICON = ROOT / "ui" / "brand" / "favicon.svg"
 # Gradio copies every image it shows into its temp folder; clear copies older than a day, hourly.
 DELETE_CACHE = (3600, 86400)
-
-SCREENS = [project, settings, run, review, touchup, export, about]
 
 
 def build() -> gr.Blocks:
     ui = SimpleNamespace()
-    with gr.Blocks(title="Product Image Studio", delete_cache=DELETE_CACHE) as demo:
+    with gr.Blocks(title=BRAND["name"], delete_cache=DELETE_CACHE) as demo:
         ui.header = L.html(header_html())
-        with gr.Tabs() as ui.tabs:
-            with gr.Tab("1 · Project"):
-                project.layout(ui)
-            with gr.Tab("2 · Settings"):
-                settings.layout(ui)
-            with gr.Tab("3 · Run") as ui.run_tab:
+        # four stages in working order; Setup and Check each hold two screens
+        with gr.Tabs(elem_classes=["stages"]) as ui.tabs:
+            with gr.Tab("1 · Setup", id="setup") as ui.setup_tab:
+                with gr.Tabs(elem_classes=["subtabs"]) as ui.setup_tabs:
+                    with gr.Tab("Project", id="project"):
+                        project.layout(ui)
+                    with gr.Tab("Settings & preview", id="settings"):
+                        settings.layout(ui)
+            with gr.Tab("2 · Process", id="process") as ui.run_tab:
                 run.layout(ui)
-            with gr.Tab("4 · Review", elem_id="review-panel") as ui.review_tab:
-                review.layout(ui)
-            with gr.Tab("5 · Touch-up", id="touchup") as ui.touchup_tab:
-                touchup.layout(ui)
-            with gr.Tab("6 · Export") as ui.export_tab:
+            with gr.Tab("3 · Check", id="check") as ui.check_tab:
+                with gr.Tabs(elem_classes=["subtabs"]) as ui.check_tabs:
+                    with gr.Tab("Review", id="review", elem_id="review-panel") as ui.review_tab:
+                        review.layout(ui)
+                    with gr.Tab("Touch-up", id="touchup") as ui.touchup_tab:
+                        touchup.layout(ui)
+            with gr.Tab("4 · Deliver", id="deliver") as ui.export_tab:
                 export.layout(ui)
-            with gr.Tab("⚙ App") as ui.app_tab:
+            with gr.Tab("⚙ App", id="app") as ui.app_tab:
                 about.layout(ui)
 
         # wiring comes after every layout, so a screen can use another screen's components
@@ -69,7 +74,7 @@ def launch(demo: gr.Blocks, port: int | None = None, browser: bool = True, extra
     demo.queue().launch(
         server_name="127.0.0.1", server_port=port or free_port(), inbrowser=browser,
         theme=THEME, css=assets.css(), js=assets.js(), allowed_paths=[str(ROOT), *map(str, extra_paths)],
-        footer_links=[],
+        footer_links=[], favicon_path=str(FAVICON),
     )
 
 

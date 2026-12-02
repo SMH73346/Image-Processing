@@ -12,7 +12,9 @@ from ui import h
 from ui import layout as L
 
 from . import run, settings
-from .common import (AI_SECONDS, APP, ROOT, UserError, fmt_time, header_html, need_project,
+from services import speed
+
+from .common import (APP, ROOT, UserError, fmt_time, header_html, need_project,
                      settings_to_values, thumbs_dir, validation_md)
 
 
@@ -34,7 +36,7 @@ def project_summary(p: Project | None) -> str:
     return h.card(
         h.heading(p.name), h.para(counts, "muted"),
         h.path_rows([("Source:", p.src_dir), ("Output:", p.out_dir), ("Cut-out cache:", p.cache_dir)]),
-        h.note(f"{todo_ai} image(s) still need the AI cut-out (about {fmt_time(todo_ai * AI_SECONDS)}).",
+        h.note(f"{todo_ai} image(s) still need the AI cut-out (about {fmt_time(todo_ai * speed.ai_seconds())}).",
                "info", "sparkle") if todo_ai else "", dup_note)
 
 

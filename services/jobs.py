@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from core import cutout
+
+from . import speed
 from core.pipeline import ImageResult, run_batch
 from core.projects import Project
 from core.settings import Settings
@@ -51,6 +53,8 @@ class Job:
 
     # ------------------------------------------------------------ worker side
     def _add(self, r: ImageResult) -> None:
+        if r.used_ai:
+            speed.record_ai(r.seconds)
         try:
             self.project.record([r], self.settings)   # saved here, whatever the pages do
         except Exception as e:
@@ -80,7 +84,9 @@ class Job:
             if needs_ai and not cutout.model_loaded(s.model):
                 with self._lock:
                     self.label = "Loading the AI model (first time only)…"
+                t0 = time.time()
                 cutout.load_model(s.model)
+                speed.record_model_load(time.time() - t0)
             with self._lock:
                 self.label = f"Working on {self.files[0].name}…"
             run_batch(self.files, s, self.project.cache_dir, self.project.out_dir, self.recut,
@@ -94,7 +100,7 @@ class Job:
                     self.label = f"Cancelled after {self.done} image(s)."
                 else:
                     self.label = (f"Finished: {self.done - self.failed} done, {self.failed} failed. "
-                                  "Go to Review or Export.")
+                                  "Go to Check, then Deliver.")
 
     # ------------------------------------------------------------ page side
     def snapshot(self) -> Snapshot:

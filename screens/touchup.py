@@ -162,7 +162,7 @@ def open_in_touchup(stem, view):
         raise UserError("Select an image first.")
     p = need_project()
     only_fix = p.load_status().get(stem, {}).get("review") == "needs_fix"
-    return (gr.Tabs(selected="touchup"), only_fix, tu_choices(only_fix, stem), *tu_load(stem, view))
+    return (gr.Tabs(selected="touchup"), only_fix, tu_choices(only_fix, stem), *tu_load(stem, view))  # Check → Touch-up
 
 
 # ------------------------------------------------------------------ layout + wiring
@@ -232,4 +232,4 @@ def wire(ui) -> None:
     connect(ui.tu_reset_btn.click, tu_reset, [ui.tu_current, ui.tu_view])
     connect(ui.tu_approve_btn.click, tu_approve_next, nav, [ui.tu_image])
     connect(ui.rv_touch.click, open_in_touchup, [ui.rv_current, ui.tu_view],
-            [ui.tabs, ui.tu_only_fix, ui.tu_image])
+            [ui.check_tabs, ui.tu_only_fix, ui.tu_image])

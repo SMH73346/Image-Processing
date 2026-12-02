@@ -13,7 +13,9 @@ from services import jobs
 from ui import h
 from ui import layout as L
 
-from .common import AI_SECONDS, APP, UserError, fmt_time, header_html, issues_html, need_project, thumbs_dir
+from services import speed
+
+from .common import APP, UserError, fmt_time, header_html, issues_html, need_project, thumbs_dir
 
 POLL_SECONDS = 0.5
 SCOPES = ["All images", "Only images not done yet", "Selected images"]
@@ -36,7 +38,7 @@ def run_summary(scope: str = "All images", selected=None, recut: bool = False) -
     files = files_for(scope, selected, p)
     s = p.get_settings()
     ai = sum(1 for f in files if s.has("remove_bg") and (recut or not cutout.is_cached(f, p.cache_dir)))
-    est = ai * AI_SECONDS + (len(files) - ai) * 2
+    est = ai * speed.ai_seconds() + (len(files) - ai) * 2
     steps = (f"Steps: {', '.join(STEPS[k] for k in s.steps) or 'none'} · "
              f"{s.background if s.has('background') else 'no background'} · {s.size}px {s.shape} · "
              f"{s.format.upper()} q{s.quality}")

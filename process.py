@@ -1,5 +1,5 @@
 r"""
-Product Image Studio - command line.
+Plinth - command line.
 
 Runs any combination of the five steps (remove background, clean up, new background,
 resize/frame, convert/compress), usually via a preset.

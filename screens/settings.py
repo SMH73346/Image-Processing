@@ -11,8 +11,10 @@ from core.sheets import thumbnail
 from ui import h
 from ui import layout as L
 
+from services import speed
+
 from .common import (BG_LABELS, FMT_LABELS, PREVIEW_SIZE, SHAPE_LABELS, SIZES, STEP_LABELS, UserError,
-                     find_source, framed_like, kb, need_project, settings_to_values, thumbs_dir,
+                     ai_wait_text, find_source, framed_like, kb, need_project, settings_to_values, thumbs_dir,
                      validation_md, values_to_settings)
 
 
@@ -70,8 +72,10 @@ def render_preview(sample: str, allow_ai: bool = False):
     ai = s.has("remove_bg") and not cutout.is_cached(src, p.cache_dir)
     if ai and not allow_ai:
         return None, h.note("This image hasn't been cut out yet. Click <b>Refresh preview</b> to run the AI on "
-                            "it (about 30 s, plus about 10 s to load the model the first time).", "info", "sparkle")
+                            f"it ({ai_wait_text(1)} on this PC).", "info", "sparkle")
     r = process_image(src, ps, p.cache_dir, p.dir / "_preview")
+    if r.used_ai:
+        speed.record_ai(r.seconds)
     if not r.ok:
         return gr.update(), h.msg(f"Preview failed: {h.esc(r.message)}", "err")
     after = thumbnail(r.out, p.dir / "_preview" / "_display", PREVIEW_SIZE)
@@ -80,6 +84,16 @@ def render_preview(sample: str, allow_ai: bool = False):
             f"{kb(r.out.stat().st_size)} at preview size · {r.seconds:.1f}s"
             + (" · includes the one-time AI cut-out for this image" if ai else ""))
     return (str(before), str(after)), h.para(note, "small muted")
+
+
+def refresh_preview(sample: str):
+    """The Refresh button: like render_preview, but it may run the AI, and says so while it works."""
+    p = need_project()
+    src = find_source(p, sample)
+    s = p.get_settings()
+    if src is not None and s.has("remove_bg") and not cutout.is_cached(src, p.cache_dir) and not validate(s)[0]:
+        yield gr.update(), h.busy(f"Cutting out <b>{h.esc(sample)}</b> with the AI ({ai_wait_text(1)})…")
+    yield render_preview(sample, allow_ai=True)
 
 
 def preview_event_args(ui) -> tuple:
@@ -98,8 +112,8 @@ def layout(ui) -> None:
                 ui.preset_name = gr.Textbox(placeholder="New preset name", show_label=False, scale=3)
                 ui.save_preset_btn = L.button("Save as preset", scale=0)
             ui.steps = gr.CheckboxGroup(list(STEP_LABELS), label="Steps",
-                                        info="Remove background uses the AI (about 30 s per image, "
-                                             "cached). Everything else takes about 2 s.")
+                                        info="Remove background uses the AI: the slow step, run once per image and "
+                                             "then cached. Everything else takes about 2 s.")
             with gr.Accordion("Background", open=True):
                 ui.bg = gr.Radio(list(BG_LABELS), label="Style")
                 with L.pair():
@@ -150,6 +164,5 @@ def wire(ui) -> None:
     ui.apply_btn.click(apply_preset, ui.preset_dd, [*ui.settings_widgets, ui.valid_md]).then(*preview)
     ui.save_preset_btn.click(save_as_preset, ui.preset_name, [ui.preset_dd, ui.preset_name])
     ui.sample_dd.input(*preview)
-    ui.refresh_prev.click(lambda smp: render_preview(smp, allow_ai=True), ui.sample_dd,
-                          [ui.preview, ui.preview_note])
+    ui.refresh_prev.click(refresh_preview, ui.sample_dd, [ui.preview, ui.preview_note])
 

@@ -1,19 +1,25 @@
-# Product Image Studio
+# Plinth
 
-This tool batch-processes product photos into consistent, store-ready images. It runs fully offline. The originals are never modified.
+**Plinth** turns product photos into consistent, store-ready images: it cuts the product out, puts it on a studio background, frames it and exports it, a whole folder at a time. It runs fully offline. The originals are never modified.
+
+(Plinth was called *Product Image Studio* up to v1.0.)
 
 ## The app (recommended)
 Double-click **`Start.bat`**. The app opens in your browser. Keep the black window open while you use it, and close that window to stop the app.
 
-| Tab | What you do there |
+The app follows the four stages of the work, left to right:
+
+| Stage | What you do there |
 |---|---|
-| **1 · Project** | Open a project, or create one: give it a name, pick the photo folder (Browse…) and optionally an output folder. You'll see how many images were found, how many are already cut out and how many are done. |
-| **2 · Settings** | Pick a preset or tick the steps. Then set the background, size and framing, and format. A live before/after preview updates as you change things; drag the handle to compare. Changes are saved to the project automatically. "Save as preset" stores your own combination. |
-| **3 · Run** | Process all images, only those not done yet with the current settings, or a selection. It shows a progress bar, the time left, the last finished image and a log, and Cancel stops after the current image. |
-| **4 · Review** | Go through the results. You can filter by Not reviewed, Needs fix, Approved or Failed, and search by name. Click an image for a large before/after view and its details. Then **Approve** (A), **Needs fix** (F) with a note, or **Redo** it with the current settings (R), optionally redoing the AI cut-out as well. **← →** move between images, and approving or flagging moves on automatically. "Approve all shown" approves the whole current view. Re-processing an image resets its review. |
-| **5 · Touch-up** | Fix cut-outs by hand. Paint **red** over what should go, such as a reflection, and **green** over parts of the product the AI missed. Then click **Apply**: the cut-out is updated and the final image is re-made in about 2 s. **Undo last apply** reverses the last Apply, and **Reset to AI cut-out** goes back to the original AI result. **Approve & next** approves the image and moves to the next flagged one. You can show the cut-out on the project background or on a checkerboard, and the mouse wheel zooms in for small details. From Review, press **T** to open the current image here. |
-| **6 · Export** | Shows the total size saved. From here you can open the output folder, create before/after contact sheets, or export a CSV report. |
+| **1 · Setup** → *Project* | Open a project, or create one: give it a name, pick the photo folder (Browse…) and optionally an output folder. You'll see how many images were found, how many are already cut out and how many are done. Photos that can't be read, or that share a name, are pointed out. |
+| **1 · Setup** → *Settings & preview* | Pick a preset or tick the steps. Then set the background, size and framing, and format. A live before/after preview updates as you change things; drag the handle to compare. Changes are saved to the project automatically. "Save as preset" stores your own combination. |
+| **2 · Process** | Process all images, only those not done yet with the current settings, or a selection. It shows a progress bar, the time left (based on how fast this PC really is), the last finished image and a log, and Cancel stops after the current image. The run carries on if you close or reload the page; open this stage again to see it. |
+| **3 · Check** → *Review* | Go through the results. You can filter by Not reviewed, Needs fix, Approved or Failed, and search by name. Click an image for a large before/after view and its details. Then **Approve** (A), **Needs fix** (F) with a note, or **Redo** it with the current settings (R), optionally redoing the AI cut-out as well. **← →** move between images, and approving or flagging moves on automatically. "Approve all shown" approves the whole current view. Re-processing an image resets its review. |
+| **3 · Check** → *Touch-up* | Fix cut-outs by hand. Paint **red** over what should go, such as a reflection, and **green** over parts of the product the AI missed (what you restore is kept, even by the Clean up step). Then click **Apply**: the cut-out is updated and the final image is re-made in about 2 s. **Undo last apply** reverses the last Apply, and **Reset to AI cut-out** goes back to the original AI result. **Approve & next** approves the image and moves to the next flagged one. You can show the cut-out on the project background or on a checkerboard, and the mouse wheel zooms in for small details. From Review, press **T** to open the current image here. |
+| **4 · Deliver** | Shows the total size saved. From here you can open the output folder, create before/after contact sheets, or export a CSV report. |
 | **⚙ App** | The app version, AI model status and location, and "Load AI model now". |
+
+The layout works from a large monitor down to a 768 px wide window: below about 1024 px the side panels stack above the images.
 
 Each project lives in `projects/<name>/`. It holds the project settings, `status.json` (what's done and with which settings), thumbnails, previews, `review/` sheets and `report.csv`. Cut-outs and output go inside the project folder unless you choose other folders. The "Product Catalogue" project uses the existing `cutouts/` and `output/` folders.
 
@@ -75,8 +81,8 @@ Quality defaults per format: WebP 85, AVIF 60, JPG 90. AVIF 60 looks about the s
 
 ## Folders
 - `app.py` puts the app together and starts it. It holds no screen logic itself.
-- `screens/` has one module per tab (`project`, `settings`, `run`, `review`, `touchup`, `export`, `about`), plus `common.py` for what they share. Each module has its handlers, a `layout()` and a `wire()`.
-- `services/jobs.py` runs a batch in the background and records every result. A run belongs to the app, not to a browser tab: reload the page or open the Run tab again and you see its progress.
+- `screens/` has one module per screen (`project`, `settings`, `run`, `review`, `touchup`, `export`, `about`), plus `common.py` for what they share. Each module has its handlers, a `layout()` and a `wire()`.
+- `services/jobs.py` runs a batch in the background and records every result. A run belongs to the app, not to a browser tab: reload the page or open 2 · Process again and you see its progress. `services/speed.py` keeps how long the AI really takes on this PC, for the time estimates.
 - `core/` is the processing library, used by `process.py` and the app:
   - `settings.py`: all options, and the checks on each one (`Settings.field_errors`)
   - `presets.py`
@@ -85,8 +91,10 @@ Quality defaults per format: WebP 85, AVIF 60, JPG 90. AVIF 60 looks about the s
   - `color.py`: every photo is converted to 8-bit sRGB (colour profiles and 16-bit images handled), and every output is tagged sRGB
   - `storage.py`: crash-safe JSON files (projects, status, presets)
   - `touchup.py`, `sheets.py`: hand edits to cut-outs, thumbnails and contact sheets
-- `ui/` is the app's look, shared by every tab (design reference: `Design/`):
-  - `theme.py`: the colours (one list, `TOKENS`) and the Gradio theme
+- `ui/` is the app's look, shared by every screen (design reference: `Design/`):
+  - `tokens.json`: the brand name, colours, type sizes, spacing and radii, in one place
+  - `theme.py`: the Gradio theme built from the tokens
+  - `brand/favicon.svg`: the Plinth logo as the browser-tab icon
   - `html.py`: reusable panels (cards, notes, badges, path rows, progress, log …)
   - `layout.py`: reusable layout pieces (side panel, buttons with icons and key caps, button rows, image panels)
   - `icons.py`, `studio.css`, `studio.js`, and `fonts/` (IBM Plex, bundled so the app stays offline)
@@ -95,14 +103,14 @@ Quality defaults per format: WebP 85, AVIF 60, JPG 90. AVIF 60 looks about the s
 - `review/`: before/after sheets.
 
 ## Manual touch-ups
-The easiest way is the app's **Touch-up** tab. Its edits change the cut-out PNG in the cache. The untouched AI result is kept in `<cache>/_history/<name>/ai.png`, which is what "Reset" uses. Running the AI cut-out again (Redo with "Also redo the AI cut-out") replaces any manual edits.
+The easiest way is the app's **Touch-up** screen (3 · Check). Its edits change the cut-out PNG in the cache. The untouched AI result is kept in `<cache>/_history/<name>/ai.png`, which is what "Reset" uses. Running the AI cut-out again (Redo with "Also redo the AI cut-out") replaces any manual edits.
 
 You can also edit `cutouts/<name>.png` in Photopea or GIMP, then run `process.py --only <name>`.
 
 ## Portable package (recommended for another PC)
-`..\_portable\ProductImageStudio-portable.zip` (about 1.2 GB) contains everything: Python, the libraries, the AI model, the Visual C++ runtime and the app. The other PC needs nothing installed and no internet.
+`..\_portable\Plinth-portable.zip` (about 1.2 GB) contains everything: Python, the libraries, the AI model, the Visual C++ runtime and the app. The other PC needs nothing installed and no internet.
 
-1. Unzip it to a short path, for example `C:\ProductImageStudio`.
+1. Unzip it to a short path, for example `C:\Plinth`.
 2. Double-click `Start.bat`. `README-FIRST.txt` inside the package explains the rest.
 
 To rebuild the package after changing the app, run:

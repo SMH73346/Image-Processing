@@ -3,14 +3,16 @@ from pathlib import Path
 
 import gradio as gr
 
-from core import validate
+from core import cutout, validate
 from core.pipeline import process_image
 from core.projects import settings_hash
 from core.sheets import thumbnail
 from ui import h
 from ui import layout as L
 
-from .common import APP, UserError, find_source, framed_like, image_dims, kb, need_project, thumbs_dir
+from services import speed
+
+from .common import APP, UserError, ai_wait_text, find_source, framed_like, image_dims, kb, need_project, thumbs_dir
 
 REVIEW_FILTERS = {"All": "all", "Not reviewed": "not_reviewed", "Needs fix": "needs_fix",
                   "Approved": "approved", "Failed": "failed"}
@@ -158,7 +160,8 @@ def review_save_note(current, note):
 
 
 def review_redo(current, recut, filter_label, search):
-    """Re-process the current image with the project's current settings."""
+    """Re-process the current image with the project's current settings. A generator: it first shows
+    what it's doing (the AI can take a minute), then the new result."""
     p = need_project()
     if not current:
         raise UserError("Select an image first.")
@@ -169,9 +172,13 @@ def review_redo(current, recut, filter_label, search):
     errors, _ = validate(s)
     if errors:
         raise UserError(" ".join(errors))
-    if recut and s.has("remove_bg"):
-        gr.Info("Running the AI cut-out again (about 30 s)…")
+    ai = s.has("remove_bg") and (recut or not cutout.is_cached(src, p.cache_dir))
+    wait = f"Running the AI cut-out again ({ai_wait_text(1)})" if ai else "Re-making the image (a few seconds)"
+    yield (gr.update(), gr.update(), gr.update(), gr.update(),
+           h.busy(f"{wait} for <b>{h.esc(current)}</b>…"), gr.update(), gr.update())
     r = process_image(src, s, p.cache_dir, p.out_dir, force_recut=bool(recut))
+    if r.used_ai:
+        speed.record_ai(r.seconds)
     p.record([r], s)
     if r.ok:
         gr.Info(f"Redone: {r.out.name} ({r.message})")
@@ -180,7 +187,7 @@ def review_redo(current, recut, filter_label, search):
     items = review_items(filter_label, search)
     if current not in items:
         items = items + [current]  # keep it visible while you look at the new result
-    return (review_gallery(items, current), review_counts_md(), items, *review_detail(current))
+    yield (review_gallery(items, current), review_counts_md(), items, *review_detail(current))
 
 
 def review_approve_shown(items, filter_label, search, current):
@@ -222,7 +229,7 @@ def layout(ui) -> None:
             with gr.Row(elem_classes=["gtools"]):
                 ui.rv_redo = L.button("↻ Redo with current settings", kbd="R", elem_id="rv-redo", scale=0)
                 ui.rv_touch = L.button("✎ Touch up", kbd="T", elem_id="rv-touch", scale=0)
-                ui.rv_recut = gr.Checkbox(label="Also redo the AI cut-out (about 30 s)", value=False,
+                ui.rv_recut = gr.Checkbox(label="Also redo the AI cut-out (slow)", value=False,
                                           elem_classes=L.PLAIN_CHIP)
             L.html(REVIEW_KEYS)
 
@@ -232,6 +239,7 @@ def wire(ui) -> None:
     full = [ui.rv_gallery, ui.rv_counts, ui.rv_items, *detail]
     view = [ui.rv_filter, ui.rv_search]
     ui.review_tab.select(review_refresh, [*view, ui.rv_current], full)
+    ui.check_tab.select(review_refresh, [*view, ui.rv_current], full)  # Review is the first screen of Check
     ui.rv_filter.input(review_refresh, [*view, ui.rv_current], full)
     ui.rv_search.submit(review_refresh, [*view, ui.rv_current], full)
     ui.rv_gallery.select(review_select, ui.rv_items, detail)

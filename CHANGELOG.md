@@ -5,6 +5,14 @@ Versions follow `MAJOR.MINOR.PATCH`: fixes raise PATCH, new features raise MINOR
 
 ## [Unreleased]
 
+### The app is now Plinth
+- **New name and look:** Plinth, with its own logo and browser-tab icon, a warm amber accent on the dark studio background, and a slightly larger 14 px text size. Warnings are orange, so they don't look like the accent.
+- **Four stages instead of seven tabs:** 1 · Setup (Project, and Settings & preview), 2 · Process, 3 · Check (Review, and Touch-up), 4 · Deliver. ⚙ App sits apart on the right.
+- **Works in smaller windows:** down to 768 px wide the panels stack, the header folds, and long folder paths are shortened from the start (hover shows the full path).
+- **Every slow action says what it's doing:** Refresh preview, Redo and Load AI model show a working message with the expected time.
+- **Honest time estimates:** the app times each AI cut-out and model load on this PC and uses that, instead of assuming 30 s.
+- All colours, sizes and the name live in `ui/tokens.json`. The portable package is now `Plinth-portable.zip`.
+
 ### Improvements
 - **Colours stay true.** Photos with a colour profile (Adobe RGB, Display P3, CMYK) are converted to sRGB instead of losing the profile, and every output is tagged sRGB. Cut-outs made earlier are converted when they are used, so no AI re-run is needed.
 - **16-bit photos work.** They used to come out white; they are now scaled to 8 bits.

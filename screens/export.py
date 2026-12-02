@@ -28,7 +28,7 @@ def export_stats() -> str:
         return h.note("Open a project first.")
     pairs = done_pairs(p)
     if not pairs:
-        return h.note("No processed images yet. Run the batch first (tab 3).")
+        return h.note("No processed images yet. Run the batch first (2 · Process).")
     orig = sum(f.stat().st_size for f, _, _ in pairs)
     new = sum(o.stat().st_size for _, o, _ in pairs)
     flagged = sum(1 for *_, st in pairs if st.get("review") == "needs_fix")

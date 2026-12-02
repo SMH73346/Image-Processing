@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .icons import PATHS, icons_css
-from .theme import TOKENS
+from .theme import SCALE, TOKENS
 
 UI_DIR = Path(__file__).resolve().parent
 FONTS_DIR = UI_DIR / "fonts"
@@ -40,7 +40,7 @@ def fonts_css() -> str:
 def vars_css() -> str:
     search = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a9b3' "
               f"stroke-width='1.9' stroke-linecap='round'><path d='{PATHS['search']}'/></svg>")
-    vars_ = ";".join(f"--{k}:{v}" for k, v in TOKENS.items())
+    vars_ = ";".join(f"--{k}:{v}" for k, v in {**TOKENS, **SCALE}.items())
     return f":root{{{vars_};--search-ico:url(\"data:image/svg+xml,{search.replace('<', '%3C').replace('>', '%3E')}\")}}"
 
 

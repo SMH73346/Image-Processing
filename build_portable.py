@@ -3,7 +3,7 @@ nothing installed - Python, all libraries, the AI model and the app are inside.
 
   .venv\Scripts\python.exe build_portable.py [--out C:\path\to\folder] [--no-zip]
 
-Result (default): ..\_portable\ProductImageStudio\  and  ..\_portable\ProductImageStudio-portable.zip
+Result (default): ..\_portable\Plinth\  and  ..\_portable\Plinth-portable.zip
 """
 import argparse
 import shutil
@@ -26,15 +26,15 @@ SKIP_PY_DIRS = {"Doc", "include", "libs", "Scripts"}    # not needed to run
 SKIP_NAMES = shutil.ignore_patterns("__pycache__", "*.pyc", "test", "tests", "idle_test")
 
 START_BAT = r"""@echo off
-rem Product Image Studio (portable). Close this window to stop the app.
+rem Plinth (portable). Close this window to stop the app.
 cd /d "%~dp0"
 set "REMBG_HOME=%~dp0ai-model"
 set "PYTHONNOUSERSITE=1"
 set "PYTHONHOME="
 set "PYTHONPATH="
 set "GRADIO_ANALYTICS_ENABLED=False"
-title Product Image Studio
-echo Starting Product Image Studio... your browser will open in a moment.
+title Plinth
+echo Starting Plinth... your browser will open in a moment.
 echo Keep this window open while you use the app. Close it to stop the app.
 echo.
 "%~dp0python\python.exe" "%~dp0app\app.py"
@@ -49,7 +49,7 @@ set "PYTHONNOUSERSITE=1"
 set "PYTHONHOME="
 set "PYTHONPATH="
 set "PATH=%~dp0python;%PATH%"
-echo Product Image Studio - command line
+echo Plinth - command line
 echo   python process.py --list-presets
 echo   python process.py --src "C:\photos" --out "C:\photos\done"
 echo   python process.py --help
@@ -57,14 +57,14 @@ echo.
 cmd /k
 """
 
-README_FIRST = """PRODUCT IMAGE STUDIO - portable version
-=======================================
+README_FIRST = """PLINTH - portable version
+=========================
 
 Nothing needs to be installed and no internet is needed. Everything is in this folder:
 Python, the libraries, the AI model (~1 GB) and the app.
 
 HOW TO USE
-1. Unzip this folder somewhere with a SHORT path, for example:  C:\\ProductImageStudio
+1. Unzip this folder somewhere with a SHORT path, for example:  C:\\Plinth
    (Windows has trouble with very long folder paths.)
 2. Double-click  Start.bat
    Your browser opens the app. Keep the black window open while you work; close it to stop.
@@ -162,7 +162,7 @@ def make_zip(folder: Path) -> Path:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(HERE.parent / "_portable" / "ProductImageStudio"))
+    ap.add_argument("--out", default=str(HERE.parent / "_portable" / "Plinth"))
     ap.add_argument("--no-zip", action="store_true")
     args = ap.parse_args()
     folder = build(Path(args.out))

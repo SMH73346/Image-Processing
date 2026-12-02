@@ -1,4 +1,4 @@
-"""Product Image Studio core: the processing steps, shared by the command line and the GUI."""
+"""Plinth core: the processing steps, shared by the command line and the GUI."""
 __version__ = "1.0.0"   # also the release tag (vX.Y.Z) and the CHANGELOG.md heading
 
 from .settings import STEPS, Settings

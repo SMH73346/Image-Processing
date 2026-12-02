@@ -15,7 +15,6 @@ from ui import h
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_FILE = (Path(os.environ.get("REMBG_HOME", Path.home() / ".rembg"))  # the portable package sets REMBG_HOME
               / "models" / "birefnet-general" / "birefnet-general.onnx")
-AI_SECONDS = 30            # rough time per AI cut-out on a typical laptop CPU
 PREVIEW_SIZE = 1024
 
 # labels shown in the UI <-> values used by core
@@ -49,13 +48,20 @@ APP = AppState()
 
 def need_project() -> Project:
     if APP.project is None:
-        raise UserError("Open or create a project first (tab 1).")
+        raise UserError("Open or create a project first (Setup → Project).")
     return APP.project
 
 
 def find_source(p: Project, stem: str | None) -> Path | None:
     """The source photo with this base name, or None."""
     return next(iter(p.images([stem])), None) if stem else None
+
+
+def ai_wait_text(n_images: int = 1) -> str:
+    """'about 1:10' for n AI cut-outs (plus the model load if it isn't in memory yet), measured on this PC."""
+    from services import speed
+    sec = n_images * speed.ai_seconds() + (0 if cutout.model_loaded() else speed.model_load_seconds())
+    return f"about {fmt_time(sec)}"
 
 
 def thumbs_dir(p: Project) -> Path:

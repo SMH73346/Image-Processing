@@ -1,4 +1,6 @@
 """⚙ App: version and AI model status."""
+import time
+
 import gradio as gr
 
 from core import __version__, cutout
@@ -25,8 +27,18 @@ def model_info() -> str:
 
 
 def load_model_now():
+    """Load the AI model, showing that it's working (it takes a while the first time)."""
+    if cutout.model_loaded():
+        yield model_info(), header_html()
+        return
+    from services import speed
+    from .common import fmt_time
+    yield (h.busy(f"Loading the AI model (about {fmt_time(speed.model_load_seconds())})…") + model_info(),
+           gr.update())
+    t0 = time.time()
     cutout.load_model()
-    return model_info(), header_html()
+    speed.record_model_load(time.time() - t0)
+    yield model_info(), header_html()
 
 
 def layout(ui) -> None:
