@@ -5,6 +5,14 @@ Versions follow `MAJOR.MINOR.PATCH`: fixes raise PATCH, new features raise MINOR
 
 ## [Unreleased]
 
+### Improvements
+- **Colours stay true.** Photos with a colour profile (Adobe RGB, Display P3, CMYK) are converted to sRGB instead of losing the profile, and every output is tagged sRGB. Cut-outs made earlier are converted when they are used, so no AI re-run is needed.
+- **16-bit photos work.** They used to come out white; they are now scaled to 8 bits.
+- **What you restore in Touch-up stays.** Green brush strokes are remembered, and the Clean up step no longer removes a restored part that isn't attached to the product. Painting red over it, Undo and Reset all update this too.
+- **Every setting is checked** before a run (size, quality, product size, colours and the rest), with a message saying what is allowed. Typing text into Output size no longer causes an error in the background.
+- **A run's progress shows again after a page reload.** Open the Run tab and it picks up the run that's going, or shows how the last one ended.
+- Gradio's temporary copies of images are cleared after a day.
+
 ### Fixes
 - **A photo that can't be read no longer blocks the project.** It shows a "Can't read this image" tile and fails on its own in a run; before, the project wouldn't open and every panel showed "Error".
 - **Review's before/after shows the original again** when the photo and its result have the same file name (for example `item.jpg` → `item.jpg`). Before, both sides showed the result.
@@ -15,6 +23,7 @@ Versions follow `MAJOR.MINOR.PATCH`: fixes raise PATCH, new features raise MINOR
 - Status updates from a run and from Review no longer overwrite each other.
 
 ### Development
+- `app.py` is split into one module per tab in `screens/`, and the batch run moved to `services/jobs.py`. The portable build includes both folders.
 - A pytest suite (`tests/`, no AI model needed) with golden images that pin the look of the output, and a GitHub Actions workflow that runs it on Windows. Install with `requirements-dev.txt`.
 
 ## [1.0.0] - 2026-11-30

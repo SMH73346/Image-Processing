@@ -3,6 +3,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from .color import SRGB_ICC
+
 EXTENSIONS = {"webp": ".webp", "avif": ".avif", "jpg": ".jpg", "png": ".png"}
 
 
@@ -27,13 +29,14 @@ def save(img: Image.Image, path: Path, fmt: str, quality: int = 85) -> None:
             flat = Image.new("RGB", img.size, (255, 255, 255))
             flat.paste(img, (0, 0), img)
             img = flat
-        img.convert("RGB").save(path, "JPEG", quality=quality, optimize=True, progressive=True)
+        img.convert("RGB").save(path, "JPEG", quality=quality, optimize=True, progressive=True,
+                                icc_profile=SRGB_ICC)
     elif fmt == "webp":
-        img.save(path, "WEBP", quality=quality, method=6)
+        img.save(path, "WEBP", quality=quality, method=6, icc_profile=SRGB_ICC)
     elif fmt == "avif":
-        img.save(path, "AVIF", quality=quality)
+        img.save(path, "AVIF", quality=quality, icc_profile=SRGB_ICC)
     elif fmt == "png":
-        img.save(path, "PNG", optimize=True)
+        img.save(path, "PNG", optimize=True, icc_profile=SRGB_ICC)
     else:
         raise ValueError(f"unknown format: {fmt}")
 

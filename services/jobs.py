@@ -1,0 +1,150 @@
+"""The batch run as a server-side job.
+
+A run belongs to the app, not to a browser tab: the worker thread records every result itself and
+keeps its progress in a Job. Any page (the one that started it, or one opened or reloaded later)
+just reads Job.snapshot() to show it. One run at a time."""
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from core import cutout
+from core.pipeline import ImageResult, run_batch
+from core.projects import Project
+from core.settings import Settings
+
+LOG_LINES = 300
+
+
+@dataclass
+class Snapshot:
+    """A consistent copy of a job's progress, for display."""
+    project: str
+    total: int
+    done: int
+    failed: int
+    elapsed: float
+    eta: float | None
+    label: str
+    log: list[tuple[str, str]]     # (tone, text): tone 'ok' or 'err'
+    last_out: Path | None          # the last finished image
+    finished: bool
+    cancelled: bool
+
+
+@dataclass
+class Job:
+    project: Project
+    files: list[Path]
+    settings: Settings
+    recut: bool = False
+    started: float = field(default_factory=time.time)
+    ended: float | None = None
+    done: int = 0
+    failed: int = 0
+    label: str = "Starting…"
+    log: list[tuple[str, str]] = field(default_factory=list)
+    last_out: Path | None = None
+    finished: bool = False
+    cancel_event: threading.Event = field(default_factory=threading.Event)
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    # ------------------------------------------------------------ worker side
+    def _add(self, r: ImageResult) -> None:
+        try:
+            self.project.record([r], self.settings)   # saved here, whatever the pages do
+        except Exception as e:
+            self._note("err", f"Couldn't save the status of {r.src.name}: {e}")
+        with self._lock:
+            self.done += 1
+            if r.ok:
+                self.last_out = r.out
+                self.log.append(("ok", f"{r.src.name} → {r.out.name} ({r.message}, {r.seconds:.0f}s"
+                                       f"{', AI' if r.used_ai else ''})"))
+            else:
+                self.failed += 1
+                self.log.append(("err", f"{r.src.name}: {r.message}"))
+            nxt = self.files[self.done].name if self.done < len(self.files) else ""
+            self.label = f"Working on {nxt}…" if nxt else "Finishing…"
+            del self.log[:-LOG_LINES]
+
+    def _note(self, tone: str, text: str) -> None:
+        with self._lock:
+            self.log.append((tone, text))
+
+    def _run(self) -> None:
+        s = self.settings
+        try:
+            needs_ai = s.has("remove_bg") and any(
+                self.recut or not cutout.is_cached(f, self.project.cache_dir) for f in self.files)
+            if needs_ai and not cutout.model_loaded(s.model):
+                with self._lock:
+                    self.label = "Loading the AI model (first time only)…"
+                cutout.load_model(s.model)
+            with self._lock:
+                self.label = f"Working on {self.files[0].name}…"
+            run_batch(self.files, s, self.project.cache_dir, self.project.out_dir, self.recut,
+                      on_progress=lambda i, n, r: self._add(r), should_cancel=self.cancel_event.is_set)
+        except Exception as e:
+            self._note("err", f"Error: {e}")
+        finally:
+            with self._lock:
+                self.finished, self.ended = True, time.time()
+                if self.cancel_event.is_set() and self.done < len(self.files):
+                    self.label = f"Cancelled after {self.done} image(s)."
+                else:
+                    self.label = (f"Finished: {self.done - self.failed} done, {self.failed} failed. "
+                                  "Go to Review or Export.")
+
+    # ------------------------------------------------------------ page side
+    def snapshot(self) -> Snapshot:
+        with self._lock:
+            elapsed = (self.ended or time.time()) - self.started
+            eta = (elapsed / self.done * (len(self.files) - self.done)
+                   if self.done and not self.finished else None)
+            return Snapshot(self.project.name, len(self.files), self.done, self.failed, elapsed, eta,
+                            self.label, list(self.log), self.last_out, self.finished,
+                            self.cancel_event.is_set())
+
+
+_current: Job | None = None
+_start_lock = threading.Lock()
+
+
+def current() -> Job | None:
+    """The running job, or the last one (finished) so a page can still show how it ended."""
+    return _current
+
+
+def is_running() -> bool:
+    return _current is not None and not _current.finished
+
+
+def start(project: Project, files: list[Path], settings: Settings, recut: bool = False) -> Job:
+    """Start a run in the background. Raises RuntimeError if one is already going."""
+    global _current
+    with _start_lock:
+        if is_running():
+            raise RuntimeError("A run is already in progress.")
+        job = Job(project, list(files), settings, recut)
+        _current = job
+        threading.Thread(target=job._run, name="batch-run", daemon=True).start()
+        return job
+
+
+def cancel() -> bool:
+    """Ask the running job to stop after the current image. False if nothing is running."""
+    if not is_running():
+        return False
+    _current.cancel_event.set()
+    return True
+
+
+def wait(timeout: float | None = None) -> bool:
+    """Block until the current job ends (for tests and the command line). True if it ended."""
+    deadline = None if timeout is None else time.time() + timeout
+    while is_running():
+        if deadline is not None and time.time() > deadline:
+            return False
+        time.sleep(0.05)
+    return True

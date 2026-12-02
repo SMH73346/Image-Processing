@@ -74,11 +74,17 @@ A cut-out is redone automatically when its source photo is newer than the cached
 Quality defaults per format: WebP 85, AVIF 60, JPG 90. AVIF 60 looks about the same as WebP 85 and is about 25% smaller.
 
 ## Folders
-- `core/` is the processing library, used by `process.py` and by the GUI that's coming next:
-  - `settings.py`: all options
+- `app.py` puts the app together and starts it. It holds no screen logic itself.
+- `screens/` has one module per tab (`project`, `settings`, `run`, `review`, `touchup`, `export`, `about`), plus `common.py` for what they share. Each module has its handlers, a `layout()` and a `wire()`.
+- `services/jobs.py` runs a batch in the background and records every result. A run belongs to the app, not to a browser tab: reload the page or open the Run tab again and you see its progress.
+- `core/` is the processing library, used by `process.py` and the app:
+  - `settings.py`: all options, and the checks on each one (`Settings.field_errors`)
   - `presets.py`
   - `pipeline.py`: step order and checks
   - `cutout.py`, `cleanup.py`, `background.py`, `framing.py` and `export.py`: one file per step
+  - `color.py`: every photo is converted to 8-bit sRGB (colour profiles and 16-bit images handled), and every output is tagged sRGB
+  - `storage.py`: crash-safe JSON files (projects, status, presets)
+  - `touchup.py`, `sheets.py`: hand edits to cut-outs, thumbnails and contact sheets
 - `ui/` is the app's look, shared by every tab (design reference: `Design/`):
   - `theme.py`: the colours (one list, `TOKENS`) and the Gradio theme
   - `html.py`: reusable panels (cards, notes, badges, path rows, progress, log …)
