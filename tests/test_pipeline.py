@@ -49,7 +49,8 @@ def test_cmyk_and_palette_inputs(tmp_path):
 @pytest.mark.parametrize("fmt", FORMATS)
 def test_every_background_in_every_format(tmp_path, background, fmt):
     s = Settings.from_dict({**load_preset("Re-background").to_dict(), "background": background,
-                            "format": fmt, "size": 256, "custom_color": "#1e2a3a"})
+                            "format": fmt, "size": 256, "custom_color": "#1e2a3a",
+                            "bg_image": str(product_photo(tmp_path / "backdrop.png", 300, 200))})
     errors, _ = pipeline.validate(s)
     if background == "transparent" and fmt == "jpg":
         assert errors, "JPG can't be transparent"

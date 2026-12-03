@@ -12,6 +12,7 @@ from .projects import Project, create_project, list_projects, slugify
 
 # folders inside a project that are only working copies: always safe to delete (re-made when needed)
 CACHES = {"_thumbs": "Thumbnails", "_preview": "Previews", "exports": "Downloaded ZIPs"}
+BACKGROUNDS_DIR = "backgrounds"   # uploaded background pictures (kept: the settings point at them)
 
 
 def folder_size(path: Path) -> int:
@@ -80,6 +81,10 @@ def rename_project(p: Project, new_name: str) -> Project:
         return path
 
     p.out, p.cache = moved(p.out), moved(p.cache)
+    s = p.get_settings()
+    if s.bg_image:                       # an uploaded background picture lives in the project's folder
+        s.bg_image = moved(s.bg_image)
+        p.set_settings(s)
     p.save()
     status = p.load_status()
     for st in status.values():
@@ -96,6 +101,11 @@ def duplicate_project(p: Project, new_name: str) -> Project:
     new_name = _check_new_name(new_name)
     q = create_project(new_name, str(p.src_dir), preset=p.preset, settings=p.get_settings())
     q.cache = str(p.cache_dir)
+    s = q.get_settings()
+    if s.bg_image and _inside(Path(s.bg_image), p.dir) and Path(s.bg_image).is_file():
+        from .background import store_background_image   # its own copy: deleting p mustn't break q
+        s.bg_image = str(store_background_image(s.bg_image, q.dir / BACKGROUNDS_DIR))
+        q.set_settings(s)
     q.save()
     return q
 

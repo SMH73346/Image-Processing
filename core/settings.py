@@ -11,9 +11,14 @@ STEPS = {
     "export": "Convert / compress",
 }
 
-BACKGROUNDS = ("grey", "band", "band_light", "light", "floor", "floor_deep", "solid_grey", "white", "transparent", "custom")
+BACKGROUNDS = ("grey", "band", "band_light", "light", "floor", "floor_deep", "solid_grey", "white", "transparent", "custom",
+               # added in v2.1: generated scenes, a two-colour gradient and the user's own image
+               "beige", "pastel_pink", "pastel_blue", "pastel_mint", "colour_sweep", "dark", "marble", "linen",
+               "gradient", "image")
+SHADOW_STYLES = ("soft", "floating", "reflection")
+GRADIENT_DIRS = ("vertical", "horizontal", "radial")
 FORMATS = ("webp", "avif", "jpg", "png")
-SHAPES = ("square", "original", "4:5", "3:4", "2:3", "16:9")
+SHAPES = ("square", "original", "4:5", "3:4", "2:3", "4:3", "16:9")
 # Recommended quality per format. The scales differ: AVIF 60 is about the visual quality of WebP 85
 # at ~25% smaller files. PNG is lossless, so quality doesn't apply.
 DEFAULT_QUALITY = {"webp": 85, "avif": 60, "jpg": 90, "png": 100}
@@ -93,8 +98,8 @@ class Settings:
     dark_bg_threshold: int = 150   # originals with a background darker than this get reflection/fringe cleanup
 
     # 3. background
-    background: str = "grey"       # grey | band | band_light | light | floor | floor_deep | solid_grey | white | transparent | custom
-    custom_color: str = "#ffffff"
+    background: str = "grey"       # one of BACKGROUNDS
+    custom_color: str = "#ffffff"  # for 'custom' (flat) and 'colour_sweep'
     shadow: bool = True
     shadow_strength: float = 1.0   # 1.0 = default soft studio shadow
 
@@ -123,6 +128,13 @@ class Settings:
     match_reference: str = ""      # full path of the reference photo ("" = off)
     match_strength: float = 1.0    # 0..1: how much of the correction to apply
 
+    # more background and shadow options (v2.1); the defaults leave older settings files unchanged
+    shadow_style: str = "soft"           # soft | floating | reflection (only used when shadow is on)
+    gradient_from: str = "#f4efe8"       # background 'gradient': first colour (top / left / centre)
+    gradient_to: str = "#cdd6dd"         # ... and second colour (bottom / right / edges)
+    gradient_dir: str = "vertical"       # vertical | horizontal | radial
+    bg_image: str = ""                   # background 'image': full path of the picture (cover-fitted)
+
     # checks (they don't change the output)
     check: str = ""                # marketplace rules to check results against: "" | amazon | shopify
 
@@ -137,10 +149,12 @@ class Settings:
             elif not lo <= v <= hi:
                 errors.append(f"{label} must be between {lo:g} and {hi:g} (it is {v:g}).")
         for name, allowed, label in (("background", BACKGROUNDS, "Background"), ("format", FORMATS, "Format"),
-                                     ("shape", SHAPES, "Shape")):
+                                     ("shape", SHAPES, "Shape"), ("shadow_style", SHADOW_STYLES, "Shadow style"),
+                                     ("gradient_dir", GRADIENT_DIRS, "Gradient direction")):
             if getattr(self, name) not in allowed:
                 errors.append(f"{label} '{getattr(self, name)}' is not one of: {', '.join(allowed)}.")
-        for name, label in (("custom_color", "Custom colour"), ("pad_color", "Padding colour")):
+        for name, label in (("custom_color", "Custom colour"), ("pad_color", "Padding colour"),
+                            ("gradient_from", "Gradient colour 1"), ("gradient_to", "Gradient colour 2")):
             if not is_colour(getattr(self, name)):
                 errors.append(f"{label} '{getattr(self, name)}' is not a colour (use e.g. #f2f2f2).")
         from .cutout import MODELS
@@ -153,6 +167,9 @@ class Settings:
         if self.check not in ("", *PROFILES):
             errors.append(f"Check '{self.check}' is not one of: {', '.join(PROFILES)}.")
         errors += extras_errors(self.extras, self.size)
+        if self.background == "image" and not (self.bg_image and Path(self.bg_image).is_file()):
+            errors.append(f"The background image isn't there: {self.bg_image}" if self.bg_image
+                          else "Choose a background image (upload one), or pick another background.")
         if self.match_reference and not Path(self.match_reference).exists():
             errors.append(f"The colour reference photo isn't there: {self.match_reference}")
         if not isinstance(self.steps, list):
