@@ -5,6 +5,9 @@ Versions follow `MAJOR.MINOR.PATCH`: fixes raise PATCH, new features raise MINOR
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-03
+Version 2.1 tells you the next step on every screen, adds many more backgrounds and marketplace presets, and is the first version you can download from GitHub's Releases page. It also brings project housekeeping, colour match, fine edges, a light theme and graphics-card support. Existing projects, cut-outs and presets keep working.
+
 ### Always a clear next step
 - **Next-step bar** under the header: the four stages (✓ when done) and the one thing to do next, with a button that opens the right screen: *Choose the look*, *Process images*, *Review results*, *Fix them*, *Download images*. On the screen where that step happens, it tells you how instead, for example the A / F keys on Review.
 - **Empty screens explain themselves:** Review, Touch-up and Deliver say why they're empty and link to the step that fills them.
@@ -18,7 +21,7 @@ Versions follow `MAJOR.MINOR.PATCH`: fixes raise PATCH, new features raise MINOR
 - **Simpler Settings:** backgrounds are picture tiles, and the less-used controls are under *Advanced*.
 - Command line: `--bg-image`, `--gradient`, `--gradient-dir` and `--shadow-style`.
 
-### Online demo
+### Ready for an online demo (not running yet)
 - **Hosted mode** (`PLINTH_HOSTED=1`, set by the new `Dockerfile`): Plinth as a public website. Each visitor has a private workspace (projects, presets and runs) that survives reloads and restarts, uploads photos instead of choosing a folder, and downloads the results as a ZIP. Workspaces are deleted 6 hours after the last visit. Runs from all visitors share the server through a queue. Folder buttons, the watch folder and server paths are hidden. Limits and set-up: `docs/DEPLOY.md`.
 - The desktop app works exactly as before.
 
