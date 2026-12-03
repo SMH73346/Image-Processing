@@ -206,6 +206,13 @@ def settings_hash(s: Settings) -> str:
         d.pop("extras", None)
     if not d.get("fine_edges"):
         d.pop("fine_edges", None)
+    if d.get("shadow_style") == "soft" or not d.get("shadow"):    # v2.1 fields, only while they matter
+        d.pop("shadow_style", None)
+    if d.get("background") != "gradient":
+        for k in ("gradient_from", "gradient_to", "gradient_dir"):
+            d.pop(k, None)
+    if d.get("background") != "image":
+        d.pop("bg_image", None)
     if not d.get("match_reference"):                 # colour match off: strength changes nothing
         d.pop("match_reference", None)
         d.pop("match_strength", None)

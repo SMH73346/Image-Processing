@@ -127,7 +127,8 @@ def editing_view(src: Path, cache_dir: Path, s: Settings, on: str = "background"
     if style == "checker":
         from .sheets import on_checkerboard
         return on_checkerboard(rgba, cell=max(8, rgba.width // 80))
-    return background.compose(rgba, style, s.custom_color, shadow=False)
+    return background.compose(rgba, style, s.custom_color, shadow=False,
+                              gradient=(s.gradient_from, s.gradient_to, s.gradient_dir), image=s.bg_image)
 
 
 def stroke_masks(layer: np.ndarray, size: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:

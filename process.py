@@ -14,6 +14,9 @@ Examples (from this folder):
   .venv\Scripts\python.exe process.py --list-presets
   .venv\Scripts\python.exe process.py --extra jpg:1000 webp:1024 --check amazon
   .venv\Scripts\python.exe process.py --model birefnet-general-lite     # faster AI cut-outs
+  .venv\Scripts\python.exe process.py --bg image --bg-image "C:\photos\kitchen.jpg"
+  .venv\Scripts\python.exe process.py --bg gradient --gradient "#fde2e4" "#cddafd" --gradient-dir radial
+  .venv\Scripts\python.exe process.py --bg marble --shadow-style reflection
 """
 import argparse
 import sys
@@ -22,7 +25,7 @@ from pathlib import Path
 from core import STEPS, find_images, list_presets, load_preset, run_batch, validate
 from core.checks import PROFILES, check
 from core.cutout import MODELS
-from core.settings import BACKGROUNDS, DEFAULT_QUALITY, FORMATS, SHAPES
+from core.settings import BACKGROUNDS, DEFAULT_QUALITY, FORMATS, GRADIENT_DIRS, SHADOW_STYLES, SHAPES
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parent / "Original Images"
@@ -41,8 +44,12 @@ def main() -> None:
     ap.add_argument("--only", nargs="*", help="base names to process")
     ap.add_argument("--recut", action="store_true", help="redo background removal even if cached")
     ap.add_argument("--bg", choices=BACKGROUNDS, help="background style")
-    ap.add_argument("--color", help="custom background colour, e.g. #f2f2f2 (with --bg custom)")
+    ap.add_argument("--color", help="custom background colour, e.g. #f2f2f2 (with --bg custom or colour_sweep)")
+    ap.add_argument("--bg-image", help="picture to use as the background (with --bg image; implies it)")
+    ap.add_argument("--gradient", nargs=2, metavar=("FROM", "TO"), help="gradient colours (with --bg gradient)")
+    ap.add_argument("--gradient-dir", choices=GRADIENT_DIRS, help="gradient direction (with --bg gradient)")
     ap.add_argument("--no-shadow", action="store_true", help="no shadow under the product")
+    ap.add_argument("--shadow-style", choices=SHADOW_STYLES, help="soft shadow, floating drop shadow or reflection")
     ap.add_argument("--size", type=int, help="long side of the output in pixels")
     ap.add_argument("--shape", choices=SHAPES, help="square canvas or keep the original shape")
     ap.add_argument("--format", choices=FORMATS, help="output format")
@@ -63,13 +70,20 @@ def main() -> None:
         s.steps = [st for st in STEPS if st in args.steps]
     for opt, attr in (("bg", "background"), ("color", "custom_color"), ("size", "size"),
                       ("shape", "shape"), ("format", "format"), ("quality", "quality"), ("extra", "extras"),
-                      ("check", "check"), ("model", "model")):
+                      ("check", "check"), ("model", "model"), ("gradient_dir", "gradient_dir"),
+                      ("shadow_style", "shadow_style")):
         if getattr(args, opt) is not None:
             setattr(s, attr, getattr(args, opt))
     if args.format and args.quality is None:
         s.quality = DEFAULT_QUALITY[args.format]
     if args.no_shadow:
         s.shadow = False
+    if args.gradient:
+        s.gradient_from, s.gradient_to = args.gradient
+    if args.bg_image:
+        s.bg_image = str(Path(args.bg_image).resolve())
+        if args.bg is None:
+            s.background = "image"
 
     errors, warnings = validate(s)
     for w in warnings:

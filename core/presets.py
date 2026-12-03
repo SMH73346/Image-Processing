@@ -25,6 +25,27 @@ _BUILTIN = {
                           size=2048, shape="square", format="webp", quality=85),
     "Just compress": dict(steps=["framing", "export"], size=2048, shape="original",
                           format="webp", quality=85),
+    # marketplaces and social (v2.1). Sizes follow each platform's published recommendation; check
+    # its help pages before relying on them, since platforms change them.
+    # Etsy: 4:3 landscape listing photos, at least 2000 px wide (3000 x 2250 shown sharp on zoom)
+    "Etsy listing": dict(steps=ALL, background="beige", size=3000, shape="4:3", fill=0.8,
+                         format="jpg", quality=90),
+    # eBay: 1600 px on the long side recommended (500 px minimum), white or plain backdrop
+    "eBay": dict(steps=ALL, background="white", shadow=True, shadow_strength=0.6, size=1600,
+                 shape="square", fill=0.85, center_y=0.5, format="jpg", quality=90),
+    # Instagram feed portrait: 1080 x 1350 (4:5)
+    "Instagram 4:5": dict(steps=ALL, background="pastel_pink", shadow_style="floating", size=1350,
+                          shape="4:5", fill=0.72, center_y=0.48, format="jpg", quality=90),
+    # Pinterest standard pin: 1000 x 1500 (2:3)
+    "Pinterest 2:3": dict(steps=ALL, background="marble", size=1500, shape="2:3", fill=0.7,
+                          format="jpg", quality=90),
+    # Google Shopping (Merchant Center): plain white background, product 75-90% of the image,
+    # 800 px or more recommended; no watermarks or borders
+    "Google Shopping": dict(steps=ALL, background="white", shadow=True, shadow_strength=0.5, size=1500,
+                            shape="square", fill=0.85, center_y=0.5, format="jpg", quality=90),
+    # WooCommerce: square catalogue images; WordPress serves WebP, 1200 px covers zoom on most themes
+    "WooCommerce": dict(steps=ALL, background="light", size=1200, shape="square",
+                        format="webp", quality=85),
 }
 
 
@@ -90,6 +111,7 @@ def save_preset(name: str, settings: Settings, preset_dir: Path | None = None) -
                          "choose another name, or select that preset to update it")
     data = settings.to_dict()
     data.pop("match_reference", None)   # a reference photo belongs to one project, not to a preset
+    data.pop("bg_image", None)          # ... and so does an uploaded background picture
     write_json(path, {"name": name, "settings": data})
     return path
 

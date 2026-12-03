@@ -127,7 +127,8 @@ def validate(s: Settings) -> tuple[list[str], list[str]]:
         warnings.append("Remove background is off: saved cut-outs will be used, "
                         "and images without one will be skipped.")
     if s.has("background") and s.background == "transparent" and s.shadow:
-        warnings.append("The shadow will be saved as a semi-transparent layer.")
+        warnings.append("The reflection will be saved semi-transparent." if s.shadow_style == "reflection"
+                        else "The shadow will be saved as a semi-transparent layer.")
     if not s.has("export"):
         warnings.append("Convert is off: images are saved in their original format at high quality.")
     if result_is_transparent(s) and any(str(e).lower().startswith("jpg:") for e in s.extras):
@@ -177,7 +178,9 @@ def process_image(src: Path, s: Settings, cache_dir: Path, out_dir: Path,
                 layer = rgba
 
             if s.has("background"):
-                img = background.compose(layer, s.background, s.custom_color, s.shadow, s.shadow_strength)
+                img = background.compose(layer, s.background, s.custom_color, s.shadow, s.shadow_strength,
+                                         s.shadow_style, (s.gradient_from, s.gradient_to, s.gradient_dir),
+                                         s.bg_image)
             else:
                 img = layer  # transparent cut-out
         else:

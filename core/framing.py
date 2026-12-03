@@ -2,11 +2,11 @@
 from PIL import Image, ImageColor
 
 # fixed canvas shapes, width : height ("original" keeps each photo's own shape)
-RATIOS = {"square": (1, 1), "4:5": (4, 5), "3:4": (3, 4), "2:3": (2, 3), "16:9": (16, 9)}
+RATIOS = {"square": (1, 1), "4:5": (4, 5), "3:4": (3, 4), "2:3": (2, 3), "4:3": (4, 3), "16:9": (16, 9)}
 
 
 def canvas_size(src_w: int, src_h: int, size: int, shape: str) -> tuple[int, int]:
-    """Output dimensions with the long side = size: a fixed ratio (square, 4:5, 3:4, 2:3, 16:9),
+    """Output dimensions with the long side = size: a fixed ratio (square, 4:5, 3:4, 2:3, 4:3, 16:9),
     or the source photo's own shape ("original")."""
     if shape in RATIOS:
         rw, rh = RATIOS[shape]
