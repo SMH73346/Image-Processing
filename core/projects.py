@@ -1,6 +1,7 @@
 """Projects: one batch of photos with its own settings, cut-out cache, output folder and status."""
 import hashlib
 import json
+import os
 import re
 import threading
 import time
@@ -85,6 +86,7 @@ class Project:
         """Store run results. A re-processed image is a new result, so its review resets
         (the note is kept, since it usually describes what still needs doing)."""
         h = settings_hash(s)
+        checked = {r.src.stem: run_check(r.out, s.check) for r in results if r.ok and r.out}  # outside the lock
         with _STATUS_LOCK:
             status = self.load_status()
             for r in results:
@@ -94,6 +96,8 @@ class Project:
                     "message": r.message, "seconds": round(r.seconds, 1), "at": time.time(), "settings": h,
                     "review": "", "note": old.get("note", ""),
                     "touched": False if r.used_ai else old.get("touched", False),  # a new AI cut-out replaces edits
+                    "extras": [str(x) for x in getattr(r, "extras", [])],
+                    "check": checked.get(r.src.stem),
                 }
             self._write_status(status)
 
@@ -123,8 +127,9 @@ class Project:
         status = self.load_status()
         names = {f.stem for f in self.images()}
         c = {"all": len(names), "not_reviewed": 0, "needs_fix": 0, "approved": 0, "failed": 0, "not_processed": 0}
+        existing = existing_outputs(status)
         for stem in names:
-            c[review_state(status.get(stem))] += 1
+            c[review_state(status.get(stem), existing)] += 1
         return c
 
     def is_up_to_date(self, src: Path, s: Settings, status: dict | None = None) -> bool:
@@ -151,18 +156,54 @@ class Project:
         return export.output_path(self.out_dir, src, fmt, s.name_pattern)
 
 
-def review_state(st: dict | None) -> str:
+def run_check(out, profile: str) -> dict | None:
+    """{'profile': 'amazon', 'problems': [...]} for a finished image, or None when no check is set."""
+    if not profile or not out:
+        return None
+    from .checks import check
+    try:
+        return {"profile": profile, "problems": check(Path(out), profile)}
+    except Exception as e:
+        return {"profile": profile, "problems": [f"Couldn't check the image: {e}"]}
+
+
+def existing_outputs(status: dict) -> set[str]:
+    """The result files that exist, as lower-case paths: one folder listing per output folder instead
+    of one disk check per image (Review stays quick with thousands of images)."""
+    folders = {str(Path(st["out"]).parent) for st in status.values() if st.get("out")}
+    found = set()
+    for folder in folders:
+        try:
+            with os.scandir(folder) as it:
+                found.update(os.path.normcase(e.path) for e in it)
+        except OSError:
+            continue
+    return found
+
+
+def review_state(st: dict | None, existing: set[str] | None = None) -> str:
     """One image's state for Review: 'not_processed', 'failed' (including a result whose file is
-    gone), 'not_reviewed', 'needs_fix' or 'approved'. Counts and filters both use this."""
+    gone), 'not_reviewed', 'needs_fix' or 'approved'. Counts and filters both use this.
+    `existing` (from existing_outputs) saves a disk check per image."""
     if not st:
         return "not_processed"
-    if not st.get("ok") or not st.get("out") or not Path(st["out"]).exists():
+    out = st.get("out")
+    there = bool(out) and (os.path.normcase(str(Path(out))) in existing if existing is not None
+                           else Path(out).exists())
+    if not st.get("ok") or not there:
         return "failed"
     return st.get("review") or "not_reviewed"
 
 
 def settings_hash(s: Settings) -> str:
-    return hashlib.md5(json.dumps(s.to_dict(), sort_keys=True).encode()).hexdigest()[:12]
+    """Fingerprint of everything that changes the output. `check` changes nothing in the files, and
+    fields added after v1.0 are left out while at their default, so upgrading doesn't make every
+    image count as 'not done with the current settings'."""
+    d = s.to_dict()
+    d.pop("check", None)
+    if not d.get("extras"):
+        d.pop("extras", None)
+    return hashlib.md5(json.dumps(d, sort_keys=True).encode()).hexdigest()[:12]
 
 
 def list_projects() -> list[Project]:

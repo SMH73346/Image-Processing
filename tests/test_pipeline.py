@@ -67,8 +67,29 @@ def test_run_batch_reports_progress_and_can_cancel(tmp_path):
     seen = []
     res = pipeline.run_batch(files, s, tmp_path / "cache", tmp_path / "out",
                              on_progress=lambda i, n, r: seen.append((i, n)),
-                             should_cancel=lambda: len(seen) >= 2)
+                             should_cancel=lambda: len(seen) >= 2, workers=1)
     assert len(res) == 2 and seen == [(1, 3), (2, 3)]
+
+
+def test_parallel_batch_processes_everything_and_reports_each_image_once(tmp_path):
+    files = [photo_with_cutout(tmp_path / "src", tmp_path / "cache", f"p{i}") for i in range(7)]
+    s = load_preset("Re-background")
+    s.size = 128
+    seen = []
+    res = pipeline.run_batch(files, s, tmp_path / "cache", tmp_path / "out", workers=3,
+                             on_progress=lambda i, n, r: seen.append(i))
+    assert seen == list(range(1, 8)) and sorted(r.src.name for r in res) == sorted(f.name for f in files)
+    assert all(r.ok for r in res)
+
+
+def test_parallel_batch_stops_starting_images_when_cancelled(tmp_path):
+    files = [photo_with_cutout(tmp_path / "src", tmp_path / "cache", f"p{i}") for i in range(12)]
+    s = load_preset("Re-background")
+    s.size = 128
+    seen = []
+    res = pipeline.run_batch(files, s, tmp_path / "cache", tmp_path / "out", workers=2,
+                             on_progress=lambda i, n, r: seen.append(i), should_cancel=lambda: len(seen) >= 3)
+    assert 3 <= len(res) <= 3 + 2, "images already started finish; no new ones start"
 
 
 # ---------------------------------------------------------------- golden images
@@ -99,3 +120,15 @@ def test_golden_output(tmp_path, case, update_golden):
     assert (out.mode, out.size) == (ref.mode, ref.size)
     diff = np.abs(np.asarray(out, np.int16) - np.asarray(ref, np.int16))
     assert diff.max() <= 2, f"{case}: output changed (max pixel difference {diff.max()})"
+
+
+def test_parallel_saves_into_a_new_output_folder_never_fail(tmp_path):
+    """Regression: the 'outside the output folder' check compared resolve()d paths, which on Windows
+    differ before and after the folder exists; parallel saves hit that about 1 time in 40."""
+    for k in range(15):
+        src = tmp_path / f"src{k}"
+        for i in range(3):
+            product_photo(src / f"img{i}.jpg", w=80, h=60)
+        res = pipeline.run_batch(pipeline.find_images(src), load_preset("Just compress"), tmp_path / "c",
+                                 tmp_path / f"new{k}" / "out", workers=3)
+        assert all(r.ok for r in res), [r.message for r in res if not r.ok]

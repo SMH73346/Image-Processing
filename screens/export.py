@@ -6,6 +6,7 @@ from pathlib import Path
 
 import gradio as gr
 
+from core.checks import LABELS as CHECK_LABELS
 from core.projects import Project
 from core.sheets import contact_sheets
 from ui import h
@@ -35,11 +36,30 @@ def export_stats() -> str:
     new = sum(o.stat().st_size for _, o, _ in pairs)
     flagged = sum(1 for *_, st in pairs if st.get("review") == "needs_fix")
     smaller = h.span(f"{100 - new * 100 // max(orig, 1)}% smaller", "ok-t hl")
+    extras = sum(len(st.get("extras") or []) for *_, st in pairs)
     return h.card(
         h.para(f"{h.b(len(pairs))} finished image(s) · total {h.b(kb(new))} (originals {kb(orig)}, {smaller})"
-               + (f" · {h.span(h.b(flagged) + ' marked as needing a fix', 'warn-t')}" if flagged else ""),
+               + (f" · {h.span(h.b(flagged) + ' marked as needing a fix', 'warn-t')}" if flagged else "")
+               + (f" · {h.b(extras)} extra copies" if extras else ""),
                "muted big"),
+        check_summary(p, pairs),
         h.path_rows([("Output folder:", p.out_dir)]))
+
+
+def check_summary(p: Project, pairs) -> str:
+    """'Amazon main image: 40 pass · 2 fail · 3 not checked with this rule yet'."""
+    profile = p.get_settings().check
+    if not profile:
+        return ""
+    results = [st.get("check") for *_, st in pairs]
+    current = [r for r in results if r and r.get("profile") == profile]
+    failing = sum(1 for r in current if r["problems"])
+    unchecked = len(pairs) - len(current)
+    line = (f"{h.esc(CHECK_LABELS.get(profile, profile))}: {h.span(h.b(len(current) - failing) + ' pass', 'ok-t')}"
+            + (f" · {h.span(h.b(failing) + ' fail', 'warn-t')}" if failing else "")
+            + (f" · {unchecked} not checked with this rule yet (run them again, or see each one in Check)"
+               if unchecked else ""))
+    return h.para(line, "small")
 
 
 def export_zip(only_approved: bool = False) -> str:
@@ -59,8 +79,12 @@ def export_zip(only_approved: bool = False) -> str:
     path = exports / name
     # images are already compressed: store them as they are (fast, and no bigger)
     with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as z:
-        for _, out, _ in pairs:
+        for _, out, st in pairs:
             z.write(out, out.name)
+            for extra in st.get("extras") or []:          # extra copies keep their sub-folder
+                extra = Path(extra)
+                if extra.exists():
+                    z.write(extra, f"{extra.parent.name}/{extra.name}")
     gr.Info(f"ZIP ready: {len(pairs)} image(s), {kb(path.stat().st_size)}.")
     return str(path)
 
@@ -81,7 +105,8 @@ def export_csv():
     path = p.dir / "report.csv"
     with path.open("w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
-        w.writerow(["name", "original file", "original KB", "output file", "output KB", "status", "review", "message"])
+        w.writerow(["name", "original file", "original KB", "output file", "output KB", "status", "review", "message",
+                    "check", "extra outputs"])
         for f in p.images():
             st = status.get(f.stem, {})
             out = Path(st["out"]) if st.get("out") else None
@@ -89,7 +114,10 @@ def export_csv():
                         out.name if out and out.exists() else "",
                         out.stat().st_size // 1024 if out and out.exists() else "",
                         "done" if st.get("ok") else ("failed" if st else "not processed"),
-                        st.get("review", ""), st.get("message", "") if not st.get("ok") else ""])
+                        st.get("review", ""), st.get("message", "") if not st.get("ok") else "",
+                        "; ".join((st.get("check") or {}).get("problems") or []) or
+                        ("pass" if st.get("check") else ""),
+                        "; ".join(Path(x).parent.name + "/" + Path(x).name for x in st.get("extras") or [])])
     gr.Info("Report saved.")
     return str(path)
 

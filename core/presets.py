@@ -14,8 +14,11 @@ _BUILTIN = {
                             format="webp", quality=85),
     "Light studio": dict(steps=ALL, background="light", size=2048, shape="square",
                          format="webp", quality=85),
+    # Amazon: the product fills at least 85% of the frame (0.87), centred (0.5) so the soft shadow
+    # stays clear of the bottom edge, which must stay pure white
     "White marketplace": dict(steps=ALL, background="white", shadow=True, shadow_strength=0.6,
-                              size=2048, shape="square", format="jpg", quality=90),
+                              size=2048, shape="square", format="jpg", quality=90, fill=0.87,
+                              center_y=0.5, check="amazon"),
     "Transparent PNG": dict(steps=["remove_bg", "cleanup", "framing", "export"], background="transparent",
                             shadow=False, size=2048, shape="square", format="png"),
     "Re-background": dict(steps=["cleanup", "background", "framing", "export"], background="grey",

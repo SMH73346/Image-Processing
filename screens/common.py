@@ -13,8 +13,6 @@ from core.settings import Settings
 from ui import h
 
 ROOT = Path(__file__).resolve().parent.parent
-MODEL_FILE = (Path(os.environ.get("REMBG_HOME", Path.home() / ".rembg"))  # the portable package sets REMBG_HOME
-              / "models" / "birefnet-general" / "birefnet-general.onnx")
 PREVIEW_SIZE = 1024
 
 # labels shown in the UI <-> values used by core
@@ -27,6 +25,10 @@ SHAPE_LABELS = {"Square": "square", "4:5": "4:5", "3:4": "3:4", "2:3": "2:3", "1
                 "Original shape": "original"}
 FMT_LABELS = {"WebP": "webp", "AVIF": "avif", "JPG": "jpg", "PNG": "png"}
 SIZES = [1024, 1600, 2048, 2560, 3000]
+MODEL_LABELS = {label: key for key, label in cutout.MODELS.items()}
+EXTRA_LABELS = {"JPG 1000 px (marketplaces)": "jpg:1000", "JPG 2000 px": "jpg:2000",
+                "WebP 1024 px (fast web)": "webp:1024", "PNG full size": "png:0"}
+CHECK_LABELS = {label: key for key, label in __import__("core.checks", fromlist=["LABELS"]).LABELS.items()}
 
 
 def UserError(message: str) -> gr.Error:  # noqa: N802
@@ -58,10 +60,15 @@ def find_source(p: Project, stem: str | None) -> Path | None:
     return next(iter(p.images([stem])), None) if stem else None
 
 
-def ai_wait_text(n_images: int = 1) -> str:
+def current_model() -> str:
+    return APP.project.get_settings().model if APP.project else cutout.DEFAULT_MODEL
+
+
+def ai_wait_text(n_images: int = 1, model: str | None = None) -> str:
     """'about 1:10' for n AI cut-outs (plus the model load if it isn't in memory yet), measured on this PC."""
     from services import speed
-    sec = n_images * speed.ai_seconds() + (0 if cutout.model_loaded() else speed.model_load_seconds())
+    model = model or current_model()
+    sec = n_images * speed.ai_seconds(model) + (0 if cutout.model_loaded(model) else speed.model_load_seconds(model))
     return f"about {fmt_time(sec)}"
 
 
@@ -106,12 +113,13 @@ def framed_like(before: Path, after: Path) -> Path:
 # ------------------------------------------------------------------ header
 def header_html() -> str:
     p = APP.project
-    if cutout.model_loaded():
+    m = current_model()
+    if cutout.model_loaded(m):
         model = ("ok", "AI model ready")
-    elif MODEL_FILE.exists():
+    elif cutout.model_on_disk(m):
         model = ("warn", "AI model on disk · loads on first use")
     else:
-        model = ("err", "AI model not downloaded")
+        model = ("err", "AI model not downloaded · needs internet once")
     return h.header(p.name if p else None, [("ok", "Offline"), model])
 
 
@@ -122,6 +130,9 @@ def settings_to_values(s: Settings) -> list:
         inv(BG_LABELS)[s.background], s.custom_color, s.shadow, s.shadow_strength,
         inv(SHAPE_LABELS)[s.shape], s.size, round(s.fill * 100), s.max_upscale, s.keep_edges,
         inv(FMT_LABELS)[s.format], s.quality, s.name_pattern,
+        inv(MODEL_LABELS).get(s.model, s.model),
+        [lbl for lbl, spec in EXTRA_LABELS.items() if spec in s.extras],
+        inv(CHECK_LABELS).get(s.check, "No check"),
     ]
 
 
@@ -136,7 +147,8 @@ def _whole_number(value, label: str) -> int:
 
 
 def values_to_settings(base: Settings, steps, bg, color, shadow, strength, shape, size, fill,
-                       upscale, keep_edges, fmt, quality, pattern) -> Settings:
+                       upscale, keep_edges, fmt, quality, pattern, model=None, extras=None,
+                       check=None) -> Settings:
     """The widgets' values as Settings. Typed-in values that aren't numbers are refused with a
     message (the schema in core.settings then checks ranges)."""
     return replace(
@@ -147,6 +159,11 @@ def values_to_settings(base: Settings, steps, bg, color, shadow, strength, shape
         size=_whole_number(size, "Output size"), fill=float(fill) / 100,
         max_upscale=float(upscale), keep_edges=bool(keep_edges), format=FMT_LABELS[fmt],
         quality=_whole_number(quality, "Quality"), name_pattern=(pattern or "{name}").strip() or "{name}",
+        model=MODEL_LABELS.get(model, base.model),
+        # extras offered as tick boxes, plus any others set from the command line or a preset
+        extras=[EXTRA_LABELS[x] for x in (extras or [])]
+               + [e for e in base.extras if e not in EXTRA_LABELS.values()],
+        check=CHECK_LABELS.get(check, base.check) if check is not None else base.check,
     )
 
 

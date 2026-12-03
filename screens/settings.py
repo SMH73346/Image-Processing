@@ -13,7 +13,7 @@ from ui import layout as L
 
 from services import speed
 
-from .common import (BG_LABELS, FMT_LABELS, PREVIEW_SIZE, SHAPE_LABELS, SIZES, STEP_LABELS, UserError,
+from .common import (APP, BG_LABELS, CHECK_LABELS, EXTRA_LABELS, FMT_LABELS, MODEL_LABELS, PREVIEW_SIZE, SHAPE_LABELS, SIZES, STEP_LABELS, UserError,
                      ai_wait_text, find_source, framed_like, kb, need_project, settings_to_values, thumbs_dir,
                      validation_md, values_to_settings)
 
@@ -69,7 +69,9 @@ def remove_preset(name):
 
 def render_preview(sample: str, allow_ai: bool = False):
     """Automatic previews never start the slow AI cut-out; the Refresh button may (allow_ai)."""
-    p = need_project()
+    if APP.project is None:          # e.g. the first start, before any project exists: nothing to show
+        return None, h.para("Open or create a project (Setup → Project) to see a preview.", "small muted")
+    p = APP.project
     if not sample:
         return None, h.para("Choose a sample image.", "small muted")
     s = p.get_settings()
@@ -86,7 +88,7 @@ def render_preview(sample: str, allow_ai: bool = False):
                             f"it ({ai_wait_text(1)} on this PC).", "info", "sparkle")
     r = process_image(src, ps, p.cache_dir, p.dir / "_preview")
     if r.used_ai:
-        speed.record_ai(r.seconds)
+        speed.record_ai(r.seconds, s.model)
     if not r.ok:
         return gr.update(), h.msg(f"Preview failed: {h.esc(r.message)}", "err")
     after = thumbnail(r.out, p.dir / "_preview" / "_display", PREVIEW_SIZE)
@@ -126,6 +128,10 @@ def layout(ui) -> None:
             ui.steps = gr.CheckboxGroup(list(STEP_LABELS), label="Steps",
                                         info="Remove background uses the AI: the slow step, run once per image and "
                                              "then cached. Everything else takes about 2 s.")
+            ui.model = gr.Radio(list(MODEL_LABELS), label="AI model",
+                                info="Faster is roughly 2–3× quicker with slightly rougher edges. A model "
+                                     "that isn't on this PC yet downloads once (internet needed). Existing "
+                                     "cut-outs are kept: tick 'Redo AI cut-outs' in Process to redo them.")
             with gr.Accordion("Background", open=True):
                 ui.bg = gr.Radio(list(BG_LABELS), label="Style")
                 with L.pair():
@@ -150,6 +156,12 @@ def layout(ui) -> None:
                 ui.quality = gr.Slider(1, 100, step=1, label="Quality")
                 ui.pattern = gr.Textbox(label="File name pattern", info="{name} = original file name",
                                         elem_classes=["mono-input"])
+                ui.extras = gr.CheckboxGroup(list(EXTRA_LABELS), label="Also save",
+                                             info="Extra copies of each image, in their own sub-folder of the "
+                                                  "output folder (e.g. jpg-1000). Never larger than the main output.")
+                ui.check = gr.Radio(list(CHECK_LABELS), label="Check results against",
+                                    info="Shown for each image in Check, and counted in Deliver. Doesn't change "
+                                         "the images.")
             ui.valid_md = L.html()
         with L.column(scale=3):
             with L.pair():
@@ -159,7 +171,8 @@ def layout(ui) -> None:
                                         height=680, interactive=False, elem_classes=L.WELL)
             ui.preview_note = L.html()
     ui.settings_widgets = [ui.steps, ui.bg, ui.color, ui.shadow, ui.strength, ui.shape, ui.size, ui.fill,
-                           ui.upscale, ui.keep_edges, ui.fmt, ui.quality, ui.pattern]
+                           ui.upscale, ui.keep_edges, ui.fmt, ui.quality, ui.pattern, ui.model, ui.extras,
+                           ui.check]
 
 
 def wire(ui) -> None:

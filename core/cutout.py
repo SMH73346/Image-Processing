@@ -1,4 +1,5 @@
 """Step 1: AI background removal (rembg + BiRefNet). The model is loaded once and reused."""
+import os
 from pathlib import Path
 
 from PIL import Image
@@ -6,6 +7,23 @@ from PIL import Image
 from . import color
 
 _sessions = {}
+
+# the cut-out models offered: name -> what the user sees
+MODELS = {
+    "birefnet-general": "Best quality (BiRefNet)",
+    "birefnet-general-lite": "Faster (BiRefNet lite)",
+}
+DEFAULT_MODEL = "birefnet-general"
+
+
+def model_file(model: str = DEFAULT_MODEL) -> Path:
+    """Where rembg keeps a model (the portable package points REMBG_HOME at its own folder)."""
+    home = Path(os.environ.get("REMBG_HOME", Path.home() / ".rembg"))
+    return home / "models" / model / f"{model}.onnx"
+
+
+def model_on_disk(model: str = DEFAULT_MODEL) -> bool:
+    return model_file(model).exists()
 
 
 def load_model(model: str = "birefnet-general"):

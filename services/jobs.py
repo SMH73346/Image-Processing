@@ -54,7 +54,7 @@ class Job:
     # ------------------------------------------------------------ worker side
     def _add(self, r: ImageResult) -> None:
         if r.used_ai:
-            speed.record_ai(r.seconds)
+            speed.record_ai(r.seconds, self.settings.model)
         try:
             self.project.record([r], self.settings)   # saved here, whatever the pages do
         except Exception as e:
@@ -68,8 +68,9 @@ class Job:
             else:
                 self.failed += 1
                 self.log.append(("err", f"{r.src.name}: {r.message}"))
-            nxt = self.files[self.done].name if self.done < len(self.files) else ""
-            self.label = f"Working on {nxt}…" if nxt else "Finishing…"
+            # images finish out of order when several run at once, so name the last one finished
+            self.label = (f"Last finished: {r.src.name} · working on the next…" if self.done < len(self.files)
+                          else "Finishing…")
             del self.log[:-LOG_LINES]
 
     def _note(self, tone: str, text: str) -> None:
@@ -86,7 +87,7 @@ class Job:
                     self.label = "Loading the AI model (first time only)…"
                 t0 = time.time()
                 cutout.load_model(s.model)
-                speed.record_model_load(time.time() - t0)
+                speed.record_model_load(time.time() - t0, s.model)
             with self._lock:
                 self.label = f"Working on {self.files[0].name}…"
             run_batch(self.files, s, self.project.cache_dir, self.project.out_dir, self.recut,

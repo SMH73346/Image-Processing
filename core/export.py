@@ -1,4 +1,5 @@
 """Step 5: save in the chosen format and quality."""
+import os
 from pathlib import Path
 
 from PIL import Image
@@ -17,7 +18,9 @@ def output_path(out_dir: Path, src: Path, fmt: str, name_pattern: str = "{name}"
         raise ValueError(problem)
     out_dir = Path(out_dir)
     path = out_dir / (name_pattern.format(name=src.stem) + EXTENSIONS[fmt])
-    if path.resolve().parent != out_dir.resolve():
+    # plain absolute paths, not resolve(): on Windows resolve() spells a folder differently before and
+    # after it exists, and with several images saved at once another one may create it in between
+    if os.path.normcase(os.path.abspath(path.parent)) != os.path.normcase(os.path.abspath(out_dir)):
         raise ValueError(f"The output name '{path.name}' would be saved outside the output folder.")
     return path
 

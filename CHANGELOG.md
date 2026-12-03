@@ -5,6 +5,22 @@ Versions follow `MAJOR.MINOR.PATCH`: fixes raise PATCH, new features raise MINOR
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-02
+Product Image Studio is now **Plinth**. Version 2 makes the app safe with real-world folders, rebuilds the look and layout, and adds the tools a catalogue team needs to check and deliver images. Existing projects, cut-outs and presets keep working, and images already done stay done.
+
+### Faster, and fit for big catalogues
+- **Choice of AI model:** *Best quality* (BiRefNet, as before) or *Faster* (BiRefNet lite). The faster one downloads once, the first time it's used.
+- **Several images at once:** images that don't need the AI are processed in parallel (8 images: 15 s → 5 s on the test PC). The AI ones still run one by one, since the model already uses every core.
+- **Review stays quick with thousands of images:** the gallery shows 120 at a time (Previous / Next 120), and each click does far less disk work (2,000 images: 1.65 s → 0.45 s per click).
+
+### Check and deliver
+- **Compare modes in Check:** Slider, Side by side, or the Full-resolution result.
+- **Marketplace checks:** check every result against Amazon's main-image rules (pure white background, product fills at least 85%, at least 1000 px, accepted formats) or Shopify's (square, size and file limits). Each image shows whether it passes and why not, and Deliver and the CSV report count them. The *White marketplace* preset now passes the Amazon check by itself (product fill 87%, centred so the shadow stays off the edge).
+- **Extra copies per run:** for example a JPG 1000 px for a marketplace beside the main WebP, each in its own sub-folder (`jpg-1000/`) and included in the ZIP.
+- **Watch folder:** tick it in 2 · Process and new or changed photos are processed automatically while the app is open.
+- **Command line:** `--extra`, `--check`, `--model` and `--workers`.
+
+
 ### More you can do
 - **Download as ZIP** in 4 · Deliver: all finished images, or only the approved ones, in one file. It works from any browser, not just through Explorer on this PC.
 - **Undo and Redo several steps** in Touch-up: the last 10 applies, per image. Older single-step histories keep working.
@@ -41,6 +57,8 @@ Versions follow `MAJOR.MINOR.PATCH`: fixes raise PATCH, new features raise MINOR
 - **Project, status and preset files are saved crash-safely** (a temporary file swapped in, with a `.bak` of the last good version). A damaged file is restored from its backup and kept as `*.corrupt-<time>`; a broken preset file is skipped instead of stopping the app.
 - **A run keeps saving its results if the page is closed or reloaded**, and a second run can't start next to it. Cancel stays clickable, so a run that's still going can be stopped after a reload.
 - Status updates from a run and from Review no longer overwrite each other.
+- Saving several images at once could, very occasionally, report "would be saved outside the output folder" for a new output folder; the check no longer depends on whether the folder exists yet.
+- The portable build now includes every AI model on the PC and finds them where the app does (REMBG_HOME).
 
 ### Development
 - `app.py` is split into one module per tab in `screens/`, and the batch run moved to `services/jobs.py`. The portable build includes both folders.

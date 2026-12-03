@@ -79,6 +79,11 @@ If anything doesn't match the expected result, note the step number and what you
 - [ ] **51.** In **Setup → Settings & preview**, choose Shape **4:5** → the preview becomes portrait. Try **16:9** → landscape.
 - [ ] **52.** Copy a TIFF and (if you have one) an iPhone HEIC photo into the test folder, then reopen the project → both are counted and process like the others.
 - [ ] **53.** Save a preset called `Test A`, then try saving `test-a` → an error says a preset with a name that close exists. Select `Test A` and click **Delete** → after confirming, it's gone from the list.
+- [ ] **54.** In **Settings & preview**, set *Check results against* to **Amazon main image**, run, then open **3 · Check** → each image says whether it passes (and why not); **4 · Deliver** shows how many pass.
+- [ ] **55.** Tick *Also save* **JPG 1000 px**, run → the output folder has a `jpg-1000` folder with 1000 px copies, and **Download as ZIP** includes them.
+- [ ] **56.** In **3 · Check**, switch **Slider / Side by side / Full resolution** → the view changes for the current image.
+- [ ] **57.** In **2 · Process**, tick **Watch the photo folder**, then copy a new photo into the photo folder → within about 10 s it's processed and appears in the log.
+- [ ] **58.** Choose AI model **Faster (BiRefNet lite)** and click **Refresh preview** on an image without a cut-out → the first time it downloads the model (internet needed), then cuts out noticeably faster than Best quality.
 
 ## Clean up afterwards
 - [ ] Delete `Image Processing\projects\test` and the `Test Photos` folder.

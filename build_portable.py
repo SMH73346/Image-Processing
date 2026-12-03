@@ -15,7 +15,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PYTHON_HOME = Path(sys.base_prefix)                     # the Python install the .venv was made from
 SITE_PACKAGES = HERE / ".venv" / "Lib" / "site-packages"
-MODEL = Path.home() / ".rembg" / "models" / "birefnet-general" / "birefnet-general.onnx"
 SYSTEM32 = Path(r"C:\Windows\System32")
 # Visual C++ runtime, shipped next to python.exe so PCs without the VC++ redistributable work too.
 VC_RUNTIME = ["msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "vcruntime140.dll", "vcruntime140_1.dll",
@@ -128,12 +127,20 @@ def build(out: Path) -> Path:
         shutil.copytree(HERE / "presets", app / "presets")
     (app / "projects").mkdir()
 
-    print(f"AI model    {MODEL} -> ai-model\\")
-    if not MODEL.exists():
+    # every AI model on this PC (looked up like the app does, REMBG_HOME included); the default one is required
+    sys.path.insert(0, str(HERE))
+    from core.cutout import DEFAULT_MODEL, MODELS, model_file
+    if not model_file(DEFAULT_MODEL).exists():
         raise SystemExit("AI model not found - open the app once and load the model first.")
-    model_dst = out / "ai-model" / "models" / "birefnet-general"
-    model_dst.mkdir(parents=True)
-    shutil.copy2(MODEL, model_dst / MODEL.name)
+    for model in MODELS:
+        src = model_file(model)
+        if src.exists():
+            print(f"AI model    {src} -> ai-model\\")
+            dst = out / "ai-model" / "models" / model
+            dst.mkdir(parents=True)
+            shutil.copy2(src, dst / src.name)
+        else:
+            print(f"AI model    {model}: not on this PC, not included (downloads on first use)")
 
     (out / "Start.bat").write_text(START_BAT, encoding="ascii")
     (out / "Command line.bat").write_text(CLI_BAT, encoding="ascii")

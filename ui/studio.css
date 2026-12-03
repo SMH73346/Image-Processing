@@ -219,6 +219,7 @@ button.sm.ico-btn::before { width: 14px; height: 14px; }
 .ghint b { color: var(--muted); }
 .ghint ol { margin: 6px 0; padding-left: 18px; }
 .ghint .red { color: var(--err); } .ghint .green { color: var(--ok); }
+.note ul.checks { margin: 4px 0 0; padding-left: 18px; }
 .gkv { display: grid; grid-template-columns: 170px minmax(0, 1fr); font-size: var(--type-body); margin: 0; }
 .gkv dt, .gkv dd { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .gkv dt { color: var(--muted); font-weight: 600; }

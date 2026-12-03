@@ -32,6 +32,43 @@ LIMITS = {
 }
 
 
+EXTRA_LIMIT = 4
+
+
+def parse_extra(spec: str) -> tuple[str, int]:
+    """'jpg:1000' -> ('jpg', 1000). Raises ValueError for anything else."""
+    fmt, _, size = str(spec).strip().lower().partition(":")
+    if fmt not in FORMATS or not size.isdigit():
+        raise ValueError(spec)
+    return fmt, int(size)
+
+
+def extra_folder(spec: str) -> str:
+    """The sub-folder an extra output goes to: 'jpg:1000' -> 'jpg-1000', 'png:0' -> 'png-full'."""
+    fmt, size = parse_extra(spec)
+    return f"{fmt}-{size or 'full'}"
+
+
+def extras_errors(extras, size) -> list[str]:
+    if not isinstance(extras, list):
+        return ["Extra outputs must be a list."]
+    errors, seen = [], set()
+    for spec in extras:
+        try:
+            fmt, px = parse_extra(spec)
+        except ValueError:
+            errors.append(f"Extra output '{spec}' must look like jpg:1000 (format:size, 0 = full size).")
+            continue
+        if px and not 16 <= px <= (size if isinstance(size, int) else 10000):
+            errors.append(f"Extra output '{spec}' can't be larger than the main output ({size} px).")
+        if extra_folder(spec) in seen:
+            errors.append(f"Extra output '{spec}' is listed twice.")
+        seen.add(extra_folder(spec))
+    if len(extras) > EXTRA_LIMIT:
+        errors.append(f"At most {EXTRA_LIMIT} extra outputs.")
+    return errors
+
+
 def is_colour(value) -> bool:
     from PIL import ImageColor
     try:
@@ -73,6 +110,12 @@ class Settings:
     format: str = "webp"           # webp | avif | jpg | png
     quality: int = 85
     name_pattern: str = "{name}"   # {name} = original file name without extension
+    # extra copies of each result, "format:size" (size 0 = the main output's size), saved in a
+    # sub-folder of the output folder named after them, e.g. "jpg-1000"
+    extras: list = field(default_factory=list)
+
+    # checks (they don't change the output)
+    check: str = ""                # marketplace rules to check results against: "" | amazon | shopify
 
     def field_errors(self) -> list[str]:
         """Every field checked against its type and allowed range (the one schema the GUI, the
@@ -91,9 +134,16 @@ class Settings:
         for name, label in (("custom_color", "Custom colour"), ("pad_color", "Padding colour")):
             if not is_colour(getattr(self, name)):
                 errors.append(f"{label} '{getattr(self, name)}' is not a colour (use e.g. #f2f2f2).")
+        from .cutout import MODELS
+        if self.model not in MODELS:
+            errors.append(f"AI model '{self.model}' is not one of: {', '.join(MODELS)}.")
         for name in ("shadow", "keep_edges"):
             if not isinstance(getattr(self, name), bool):
                 errors.append(f"'{name}' must be on or off.")
+        from .checks import PROFILES
+        if self.check not in ("", *PROFILES):
+            errors.append(f"Check '{self.check}' is not one of: {', '.join(PROFILES)}.")
+        errors += extras_errors(self.extras, self.size)
         if not isinstance(self.steps, list):
             errors.append("Steps must be a list.")
         return errors

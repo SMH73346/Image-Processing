@@ -12,12 +12,16 @@ Examples (from this folder):
   .venv\Scripts\python.exe process.py --bg white --format jpg --quality 90
   .venv\Scripts\python.exe process.py --steps framing export --shape original
   .venv\Scripts\python.exe process.py --list-presets
+  .venv\Scripts\python.exe process.py --extra jpg:1000 webp:1024 --check amazon
+  .venv\Scripts\python.exe process.py --model birefnet-general-lite     # faster AI cut-outs
 """
 import argparse
 import sys
 from pathlib import Path
 
 from core import STEPS, find_images, list_presets, load_preset, run_batch, validate
+from core.checks import PROFILES, check
+from core.cutout import MODELS
 from core.settings import BACKGROUNDS, DEFAULT_QUALITY, FORMATS, SHAPES
 
 HERE = Path(__file__).resolve().parent
@@ -43,6 +47,11 @@ def main() -> None:
     ap.add_argument("--shape", choices=SHAPES, help="square canvas or keep the original shape")
     ap.add_argument("--format", choices=FORMATS, help="output format")
     ap.add_argument("--quality", type=int, help="output quality 1-100")
+    ap.add_argument("--extra", nargs="*", metavar="FORMAT:SIZE",
+                    help="extra copies of each result, e.g. jpg:1000 webp:1024 png:0 (0 = full size)")
+    ap.add_argument("--check", choices=list(PROFILES), help="check each result against a marketplace's rules")
+    ap.add_argument("--model", choices=list(MODELS), help="AI cut-out model")
+    ap.add_argument("--workers", type=int, help="images without AI work processed at once (default: most cores)")
     args = ap.parse_args()
 
     if args.list_presets:
@@ -53,7 +62,8 @@ def main() -> None:
     if args.steps:
         s.steps = [st for st in STEPS if st in args.steps]
     for opt, attr in (("bg", "background"), ("color", "custom_color"), ("size", "size"),
-                      ("shape", "shape"), ("format", "format"), ("quality", "quality")):
+                      ("shape", "shape"), ("format", "format"), ("quality", "quality"), ("extra", "extras"),
+                      ("check", "check"), ("model", "model")):
         if getattr(args, opt) is not None:
             setattr(s, attr, getattr(args, opt))
     if args.format and args.quality is None:
@@ -78,8 +88,12 @@ def main() -> None:
         label = f"-> {r.out.name} ({r.message}, {r.seconds:.0f}s{', AI' if r.used_ai else ''})" if r.ok \
             else f"FAILED: {r.message}"
         print(f"[{i}/{n}] {r.src.name} {label}", flush=True)
+        if r.ok and s.check:
+            for problem in check(r.out, s.check):
+                print(f"        check: {problem}", flush=True)
 
-    results = run_batch(files, s, Path(args.cache), Path(args.out), args.recut, on_progress=progress)
+    results = run_batch(files, s, Path(args.cache), Path(args.out), args.recut, on_progress=progress,
+                        workers=args.workers)
     failed = [r.src.name for r in results if not r.ok]
     if failed:
         print("\nFailed:", *failed, sep="\n  ")

@@ -8,36 +8,45 @@ import core.projects as projects
 from ui import h
 from ui import layout as L
 
-from .common import MODEL_FILE, header_html
+from .common import header_html
+
+
+def model_line(model: str) -> str:
+    f = cutout.model_file(model)
+    if cutout.model_loaded(model):
+        state = h.dot("ok") + "loaded in memory"
+    elif f.exists():
+        state = h.dot("warn") + f"on disk ({f.stat().st_size / 1024 / 1024:.0f} MB), loads on first use"
+    else:
+        state = h.dot("err") + "not downloaded yet (downloads once, internet needed)"
+    return f"{state} {h.code(f)}"
 
 
 def model_info() -> str:
-    on_disk = f"{MODEL_FILE.stat().st_size / 1024 / 1024:.0f} MB at {h.code(MODEL_FILE)}" if MODEL_FILE.exists() \
-        else "not downloaded yet (it downloads once, about 1 GB, on first use)"
-    loaded = cutout.model_loaded()
-    status = (h.dot("ok") + "loaded in memory" if loaded
-              else h.dot("warn" if MODEL_FILE.exists() else "err") + "not loaded yet")
-    return h.card(h.kv([
-        ("Version:", h.span(__version__, "mono")),
-        ("AI model:", "BiRefNet (general), runs locally on this PC's CPU. No internet needed after the "
-                      "one-time download."),
-        ("Model file:", on_disk), ("Status:", status), ("Projects folder:", h.code(projects.PROJECTS_DIR)),
-        ("Gradio:", h.span(gr.__version__, "mono")),
-    ]), cls="kvcard")
+    from .common import current_model
+    rows = [("Version:", h.span(__version__, "mono")),
+            ("AI models:", "BiRefNet, run locally on this PC's CPU. No internet needed after the one-time "
+                           "download. The model each project uses is set in Setup → Settings & preview.")]
+    for key, label in cutout.MODELS.items():
+        mark = " · this project" if key == current_model() else ""
+        rows.append((f"{label}{mark}:", model_line(key)))
+    rows += [("Projects folder:", h.code(projects.PROJECTS_DIR)), ("Gradio:", h.span(gr.__version__, "mono"))]
+    return h.card(h.kv(rows), cls="kvcard")
 
 
 def load_model_now():
-    """Load the AI model, showing that it's working (it takes a while the first time)."""
-    if cutout.model_loaded():
+    """Load this project's AI model, showing that it's working (it takes a while the first time)."""
+    from services import speed
+    from .common import current_model, fmt_time
+    model = current_model()
+    if cutout.model_loaded(model):
         yield model_info(), header_html()
         return
-    from services import speed
-    from .common import fmt_time
-    yield (h.busy(f"Loading the AI model (about {fmt_time(speed.model_load_seconds())})…") + model_info(),
+    yield (h.busy(f"Loading the AI model (about {fmt_time(speed.model_load_seconds(model))})…") + model_info(),
            gr.update())
     t0 = time.time()
-    cutout.load_model()
-    speed.record_model_load(time.time() - t0)
+    cutout.load_model(model)
+    speed.record_model_load(time.time() - t0, model)
     yield model_info(), header_html()
 
 

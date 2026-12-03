@@ -10,6 +10,7 @@ from core import cutout
 from core.projects import Project
 from core.sheets import thumbnail
 from services import jobs
+from services import watch as watch_folder   # (run.watch() below streams a run's progress)
 from ui import h
 from ui import layout as L
 
@@ -38,7 +39,7 @@ def run_summary(scope: str = "All images", selected=None, recut: bool = False) -
     files = files_for(scope, selected, p)
     s = p.get_settings()
     ai = sum(1 for f in files if s.has("remove_bg") and (recut or not cutout.is_cached(f, p.cache_dir)))
-    est = ai * speed.ai_seconds() + (len(files) - ai) * 2
+    est = ai * speed.ai_seconds(s.model) + (len(files) - ai) * 2
     steps = (f"Steps: {', '.join(STEPS[k] for k in s.steps) or 'none'} · "
              f"{s.background if s.has('background') else 'no background'} · {s.size}px {s.shape} · "
              f"{s.format.upper()} q{s.quality}")
@@ -112,6 +113,48 @@ def reattach():
     yield from watch(job)
 
 
+def watch_status() -> str:
+    w = watch_folder.current()
+    if w is None:
+        return ""
+    when = time.strftime("%H:%M:%S", time.localtime(w.last_look)) if w.last_look else "not yet"
+    sent = f" · {w.photos_sent} photo(s) processed so far" if w.photos_sent else ""
+    return h.msg(f"{h.esc(w.message)} · last look {when}{sent}", "ok")
+
+
+def toggle_watch(on: bool):
+    if not on:
+        watch_folder.stop()
+        return "", gr.update()
+    p = need_project()
+    if not p.src_dir.exists():
+        raise UserError("The photo folder isn't there, so it can't be watched.")
+    watch_folder.start(p.name)
+    gr.Info("Watching the photo folder. New or changed photos are processed automatically while the app is open.")
+    return watch_status(), gr.update()
+
+
+def tick():
+    """Every few seconds: the watch line, and the progress of a run started without this page
+    (by the watch folder, or before a reload). Returns (watch line, watch box, *run outputs)."""
+    w = watch_folder.current()
+    box = gr.update()
+    if w is not None and (APP.project is None or w.project_name != APP.project.name):
+        watch_folder.stop()                                   # another project was opened
+        w, box = None, gr.update(value=False)
+    job = jobs.current()
+    if job is not None and (not job.finished or id(job) not in _ended_shown):
+        if job.finished:
+            _ended_shown.add(id(job))                   # show how it ended once, then leave the page be
+        frame = _frame(job.snapshot(), APP.project)
+    else:
+        frame = (gr.update(),) * 5
+    return (watch_status() if w else ""), box, *frame
+
+
+_ended_shown: set[int] = set()
+
+
 def cancel_run():
     if jobs.cancel():
         gr.Info("Cancelling after the current image…")
@@ -135,6 +178,10 @@ def layout(ui) -> None:
                 # Cancel is always clickable: it also stops a run started from another page or before a reload
                 ui.cancel_btn = L.button("Cancel", icon="stop", variant="stop")
             L.button("Open output folder", icon="folder", full=True).click(lambda: open_folder("output"))
+            ui.watch = gr.Checkbox(label="Watch the photo folder: process new or changed photos automatically",
+                                   value=False, elem_classes=L.PLAIN_CHIP)
+            ui.watch_md = L.html()
+            ui.timer = gr.Timer(3.0)
         with L.column(scale=3):
             ui.prog = L.html(progress_html(0, 0, 0, 0, None, "Press Start to process the images."))
             with gr.Row():
@@ -156,3 +203,5 @@ def wire(ui) -> None:
     ui.start_btn.click(start_run, run_inputs, ui.run_outputs, concurrency_id="run").then(
         lambda: gr.update(interactive=True), None, ui.start_btn).then(run_summary, run_inputs, ui.run_md)
     ui.cancel_btn.click(cancel_run, None, None, queue=False)
+    ui.watch.input(toggle_watch, ui.watch, [ui.watch_md, ui.watch])
+    ui.timer.tick(tick, None, [ui.watch_md, ui.watch, *ui.run_outputs], show_progress="hidden")
