@@ -5,6 +5,30 @@ Versions follow `MAJOR.MINOR.PATCH`: fixes raise PATCH, new features raise MINOR
 
 ## [Unreleased]
 
+### Always a clear next step
+- **Next-step bar** under the header: the four stages (✓ when done) and the one thing to do next, with a button that opens the right screen: *Choose the look*, *Process images*, *Review results*, *Fix them*, *Download images*. On the screen where that step happens, it tells you how instead, for example the A / F keys on Review.
+- **Empty screens explain themselves:** Review, Touch-up and Deliver say why they're empty and link to the step that fills them.
+
+### More backgrounds and presets
+- **Your own background picture:** upload any image (a texture, a scene, a brand backdrop). It fills the frame, and it's kept in the project folder.
+- **Gradient:** two colours, vertical, horizontal or radial.
+- **New studio scenes:** warm beige, three pastels, dark studio, marble, linen, and a colour sweep in your own colour.
+- **Shadow styles:** soft (as before), *floating* (a drop shadow under a hovering product) or *reflection* (a glossy floor).
+- **Marketplace presets:** Etsy listing, eBay, Instagram 4:5, Pinterest 2:3, Google Shopping and WooCommerce. Also a 4:3 shape and a JPG 1080 px extra copy for social posts.
+- **Simpler Settings:** backgrounds are picture tiles, and the less-used controls are under *Advanced*.
+- Command line: `--bg-image`, `--gradient`, `--gradient-dir` and `--shadow-style`.
+
+### Online demo
+- **Hosted mode** (`PLINTH_HOSTED=1`, set by the new `Dockerfile`): Plinth as a public website. Each visitor has a private workspace (projects, presets and runs) that survives reloads and restarts, uploads photos instead of choosing a folder, and downloads the results as a ZIP. Workspaces are deleted 6 hours after the last visit. Runs from all visitors share the server through a queue. Folder buttons, the watch folder and server paths are hidden. Limits and set-up: `docs/DEPLOY.md`.
+- The desktop app works exactly as before.
+
+### Download and install
+- **Release workflow:** pushing a tag `vX.Y.Z` builds the portable package on GitHub and attaches `Plinth-portable.zip` to the release. `build_portable.py` no longer depends on one PC.
+- **Landing page** in `site/`, published to GitHub Pages, and an install guide for non-technical users in `docs/INSTALL.md`.
+
+### Fixes
+- Deliver said "-317% smaller" when the results were larger than the originals. It now says how much larger they are.
+
 ### Looking after projects
 - **Manage this project** (Setup → Project): see how much space each part takes; clear thumbnails, previews and old ZIPs; rename (the folder and saved paths move along), duplicate (same photos and settings, sharing the cut-outs: no AI work repeated), archive (hidden from the list until *Show archived projects*), or delete (type the name to confirm; original photos are never touched, and cut-outs another project shares are kept).
 - **Run history:** every run saves its full log in the project's `runs/` folder, and 2 · Process lists the recent runs.

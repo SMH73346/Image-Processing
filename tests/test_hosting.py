@@ -120,3 +120,27 @@ def test_visitors_runs_dont_block_each_other(hosted):
         assert jobs.current() is started[0]
     with visitor("b"):
         assert jobs.current() is started[1]
+
+
+def test_hosted_pages_show_no_server_paths(hosted, monkeypatch):
+    from core.pipeline import run_batch
+    from screens import about, export, project as project_screen, run
+    with visitor("a"):
+        folder = hosting.uploads_dir()
+        hosting.save_uploads(uploads(hosted, 2), folder)
+        p = create_project("Paths", str(folder), preset="Just compress")
+        common.APP.project = p
+        s = p.get_settings()
+        p.record(run_batch(p.images(), s, p.cache_dir, p.out_dir), s)
+        pages = [project_screen.project_summary(p), run.run_summary(), export.export_stats(), about.model_info()]
+    for html in pages:
+        assert str(hosted) not in html and "workspaces" not in html
+
+
+def test_the_browser_secret_survives_a_restart(hosted, monkeypatch):
+    monkeypatch.delenv("PLINTH_SECRET", raising=False)
+    first = hosting.browser_secret()
+    assert hosting.browser_secret() == first and len(first) == 64
+    assert not any(hosting.DATA_DIR.glob(".*secret*"))      # never inside the served folder
+    monkeypatch.setenv("PLINTH_SECRET", "from-the-environment")
+    assert hosting.browser_secret() == "from-the-environment"

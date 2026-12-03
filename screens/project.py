@@ -291,7 +291,7 @@ def wire(ui, demo: gr.Blocks) -> None:
     ui.np_out_btn.click(browse_folder, ui.np_out, ui.np_out)
     n = len(ui.settings_widgets)
     if hosting.HOSTED:  # first reconnect this browser to its workspace, then open its latest project
-        ui.workspace = gr.BrowserState("", storage_key="plinth-workspace")
+        ui.workspace = gr.BrowserState("", storage_key="plinth-workspace", secret=hosting.browser_secret())
         loaded = demo.load(hosting.bind, ui.workspace, ui.workspace).then(
             lambda: on_load(n), None, ui.project_outputs)
     else:

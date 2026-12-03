@@ -27,6 +27,7 @@ The `Dockerfile` builds the hosted demo with both AI models included.
 | `PLINTH_PARALLEL_RUNS` | `1` | Runs working at the same time (raise it on a server with more CPU cores or a GPU) |
 | `PLINTH_MODEL` | `birefnet-general-lite` | AI model for new projects. The full model is about 3× slower |
 | `PORT` | `7860` | Port the app listens on |
+| `PLINTH_SECRET` | made once, kept next to `PLINTH_DATA` (`/data` in Docker) | Key the browser's workspace id is encrypted with. Set it when the data folder isn't kept between restarts |
 
 ## Try it on your own PC
 

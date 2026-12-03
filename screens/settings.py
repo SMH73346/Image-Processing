@@ -17,7 +17,7 @@ from core.sheets import thumbnail
 from ui import h
 from ui import layout as L
 
-from services import speed
+from services import hosting, speed
 
 from .common import (APP, MATCH_OFF, BG_LABELS, CHECK_LABELS, EXTRA_LABELS, FMT_LABELS, MODEL_LABELS, PREVIEW_SIZE, SHAPE_LABELS, SIZES, STEP_LABELS, UserError,
                      ai_wait_text, find_source, framed_like, kb, need_project, settings_to_values, thumbs_dir,
@@ -240,7 +240,7 @@ def render_preview(sample: str, allow_ai: bool = False):
     ai = s.has("remove_bg") and not cutout.is_cached(src, p.cache_dir)
     if ai and not allow_ai:
         return None, h.note("This image hasn't been cut out yet. Click <b>Refresh preview</b> to run the AI on "
-                            f"it ({ai_wait_text(1)} on this PC).", "info", "sparkle")
+                            f"it ({ai_wait_text(1)} on this {'server' if hosting.HOSTED else 'PC'}).", "info", "sparkle")
     r = process_image(src, ps, p.cache_dir, p.dir / "_preview")
     if r.used_ai:
         speed.record_ai(r.seconds, s.model)
@@ -299,9 +299,11 @@ def layout(ui) -> None:
                                         info="Lets the photo steer the cut-out's edge. Works on existing "
                                              "cut-outs too; adds well under a second per image.")
             ui.model = gr.Radio(list(MODEL_LABELS), label="AI model",
-                                info="Faster is roughly 2–3× quicker with slightly rougher edges. A model "
-                                     "that isn't on this PC yet downloads once (internet needed). Existing "
-                                     "cut-outs are kept: tick 'Redo AI cut-outs' in Process to redo them.")
+                                info="Faster is roughly 2–3× quicker with slightly rougher edges. "
+                                     + ("" if hosting.HOSTED else "A model that isn't on this PC yet downloads "
+                                        "once (internet needed). ")
+                                     + "Existing cut-outs are kept: tick 'Redo AI cut-outs' in Process to "
+                                       "redo them.")
             with gr.Accordion("Background", open=True):
                 ui.swatch_css = L.html(swatch_css(), elem_classes=["swatch-css"])
                 ui.bg = gr.Radio(list(BG_LABELS), label="Style", elem_id="bg-style")

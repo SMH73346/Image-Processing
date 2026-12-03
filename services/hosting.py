@@ -90,6 +90,21 @@ def bind(saved_id: str | None) -> str:
     return ws
 
 
+def browser_secret() -> str:
+    """The key the browser's copy of the workspace id is encrypted with. It must stay the same across
+    restarts (Gradio makes a new one each start), or every visitor loses their work at each deploy:
+    PLINTH_SECRET if set, else one made once and kept next to the data folder (not in it: the data
+    folder is served to browsers, so a file there could be downloaded)."""
+    if os.environ.get("PLINTH_SECRET"):
+        return os.environ["PLINTH_SECRET"]
+    f = DATA_DIR.parent / ".plinth-browser-secret"
+    with _lock:
+        if not f.exists():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(uuid.uuid4().hex + uuid.uuid4().hex, encoding="utf-8")
+        return f.read_text(encoding="utf-8").strip()
+
+
 def _touch(ws: str) -> None:
     now = time.time()
     if now - _last_touch.get(ws, 0) < 60:

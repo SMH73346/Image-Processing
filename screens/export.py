@@ -38,7 +38,9 @@ def export_stats() -> str:
     orig = sum(f.stat().st_size for f, _, _ in pairs)
     new = sum(o.stat().st_size for _, o, _ in pairs)
     flagged = sum(1 for *_, st in pairs if st.get("review") == "needs_fix")
-    smaller = h.span(f"{100 - new * 100 // max(orig, 1)}% smaller", "ok-t hl")
+    change = 100 - new * 100 // max(orig, 1)
+    smaller = (h.span(f"{change}% smaller", "ok-t hl") if change >= 0      # small originals can grow
+               else h.span(f"{-change}% larger", "hl"))
     extras = sum(len(st.get("extras") or []) for *_, st in pairs)
     return h.card(
         h.para(f"{h.b(len(pairs))} finished image(s) · total {h.b(kb(new))} (originals {kb(orig)}, {smaller})"
@@ -46,7 +48,7 @@ def export_stats() -> str:
                + (f" · {h.b(extras)} extra copies" if extras else ""),
                "muted big"),
         check_summary(p, pairs),
-        h.path_rows([("Output folder:", p.out_dir)]))
+        "" if hosting.HOSTED else h.path_rows([("Output folder:", p.out_dir)]))
 
 
 def check_summary(p: Project, pairs) -> str:
