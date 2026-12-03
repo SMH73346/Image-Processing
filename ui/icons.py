@@ -45,6 +45,7 @@ PATHS = {
     "arrowr": "M5 12h14M13 6l6 6-6 6",
     "arrowl": "M19 12H5M11 6l-6 6 6 6",
     "image": "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01",
+    "sun": "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
     "plinth": "M9.5 4h5v6.5h-5zM5.5 10.5h13v3h-13zM7 13.5v6.5h10v-6.5",  # the Plinth logo: a product on a stand
     "external": "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
 }

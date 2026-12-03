@@ -1,5 +1,6 @@
 """All tunable options in one place. A Settings object fully describes how a batch is processed."""
 from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
 
 # The five pipeline steps, in run order.
 STEPS = {
@@ -29,6 +30,7 @@ LIMITS = {
     "max_upscale": (1, 10, float, "Maximum enlargement"),
     "edge_tol": (0, 0.1, float, "Edge tolerance"),
     "quality": (1, 100, int, "Quality"),
+    "match_strength": (0, 1, float, "Colour match strength"),
 }
 
 
@@ -114,6 +116,13 @@ class Settings:
     # sub-folder of the output folder named after them, e.g. "jpg-1000"
     extras: list = field(default_factory=list)
 
+    # 2b. fine edges: refine the cut-out's edge along hair, fur and soft edges (see core/edges.py)
+    fine_edges: bool = False
+
+    # colour consistency: match every photo's white balance and brightness to this reference photo
+    match_reference: str = ""      # full path of the reference photo ("" = off)
+    match_strength: float = 1.0    # 0..1: how much of the correction to apply
+
     # checks (they don't change the output)
     check: str = ""                # marketplace rules to check results against: "" | amazon | shopify
 
@@ -137,13 +146,15 @@ class Settings:
         from .cutout import MODELS
         if self.model not in MODELS:
             errors.append(f"AI model '{self.model}' is not one of: {', '.join(MODELS)}.")
-        for name in ("shadow", "keep_edges"):
+        for name in ("shadow", "keep_edges", "fine_edges"):
             if not isinstance(getattr(self, name), bool):
                 errors.append(f"'{name}' must be on or off.")
         from .checks import PROFILES
         if self.check not in ("", *PROFILES):
             errors.append(f"Check '{self.check}' is not one of: {', '.join(PROFILES)}.")
         errors += extras_errors(self.extras, self.size)
+        if self.match_reference and not Path(self.match_reference).exists():
+            errors.append(f"The colour reference photo isn't there: {self.match_reference}")
         if not isinstance(self.steps, list):
             errors.append("Steps must be a list.")
         return errors

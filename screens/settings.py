@@ -13,7 +13,7 @@ from ui import layout as L
 
 from services import speed
 
-from .common import (APP, BG_LABELS, CHECK_LABELS, EXTRA_LABELS, FMT_LABELS, MODEL_LABELS, PREVIEW_SIZE, SHAPE_LABELS, SIZES, STEP_LABELS, UserError,
+from .common import (APP, MATCH_OFF, BG_LABELS, CHECK_LABELS, EXTRA_LABELS, FMT_LABELS, MODEL_LABELS, PREVIEW_SIZE, SHAPE_LABELS, SIZES, STEP_LABELS, UserError,
                      ai_wait_text, find_source, framed_like, kb, need_project, settings_to_values, thumbs_dir,
                      validation_md, values_to_settings)
 
@@ -128,6 +128,9 @@ def layout(ui) -> None:
             ui.steps = gr.CheckboxGroup(list(STEP_LABELS), label="Steps",
                                         info="Remove background uses the AI: the slow step, run once per image and "
                                              "then cached. Everything else takes about 2 s.")
+            ui.fine_edges = gr.Checkbox(label="Fine edges (hair, fur, fringes, soft edges)", elem_classes=L.CHIP,
+                                        info="Lets the photo steer the cut-out's edge. Works on existing "
+                                             "cut-outs too; adds well under a second per image.")
             ui.model = gr.Radio(list(MODEL_LABELS), label="AI model",
                                 info="Faster is roughly 2–3× quicker with slightly rougher edges. A model "
                                      "that isn't on this PC yet downloads once (internet needed). Existing "
@@ -139,6 +142,13 @@ def layout(ui) -> None:
                                               elem_classes=["swatch"])
                     ui.shadow = gr.Checkbox(label="Soft shadow under the product", elem_classes=L.CHIP)
                 ui.strength = gr.Slider(0, 2, step=0.1, label="Shadow strength")
+            with gr.Accordion("Colour match", open=False):
+                ui.match = gr.Dropdown([MATCH_OFF], value=MATCH_OFF, label="Match colours to", filterable=True,
+                                       info="Pick a photo whose colours look right. Every photo's white balance "
+                                            "and brightness is adjusted so its backdrop matches that one's: "
+                                            "photos from different sessions then look like one set. Works best "
+                                            "when all photos were shot on the same backdrop.")
+                ui.match_strength = gr.Slider(0, 100, step=5, value=100, label="Strength (%)")
             with gr.Accordion("Size & framing", open=True):
                 with L.pair():
                     ui.shape = gr.Radio(list(SHAPE_LABELS), label="Shape", scale=3)
@@ -172,7 +182,7 @@ def layout(ui) -> None:
             ui.preview_note = L.html()
     ui.settings_widgets = [ui.steps, ui.bg, ui.color, ui.shadow, ui.strength, ui.shape, ui.size, ui.fill,
                            ui.upscale, ui.keep_edges, ui.fmt, ui.quality, ui.pattern, ui.model, ui.extras,
-                           ui.check]
+                           ui.check, ui.match, ui.match_strength, ui.fine_edges]
 
 
 def wire(ui) -> None:

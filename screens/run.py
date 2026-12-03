@@ -113,6 +113,25 @@ def reattach():
     yield from watch(job)
 
 
+def runs_html() -> str:
+    """The project's last few runs, newest first, with where each log is saved."""
+    p = APP.project
+    if p is None:
+        return ""
+    runs = jobs.history(p, 5)
+    if not runs:
+        return ""
+    rows = []
+    for r in runs:
+        when = time.strftime("%d %b %H:%M", time.localtime(r["started"]))
+        took = fmt_time((r.get("ended") or r["started"]) - r["started"])
+        result = (f"{r['done'] - r['failed']} done" + (f", {h.span(str(r['failed']) + ' failed', 'err-t')}"
+                  if r["failed"] else "") + (" · cancelled" if r.get("cancelled") else ""))
+        rows.append(f"<div><span class='mono'>{when}</span> · {r['images']} image(s) · {result} · {took}"
+                    f" · {h.code('runs/' + r['log'])}</div>")
+    return f"<div class='gruns'><span class='gl'>Recent runs</span>{''.join(rows)}</div>"
+
+
 def watch_status() -> str:
     w = watch_folder.current()
     if w is None:
@@ -189,6 +208,7 @@ def layout(ui) -> None:
                                           interactive=False, scale=2, elem_classes=L.WELL)
                 with L.column(scale=3, min_width=300):
                     ui.log_box = L.html(h.log([]))
+            ui.runs_md = L.html()
 
 
 def wire(ui) -> None:
@@ -201,7 +221,9 @@ def wire(ui) -> None:
     ui.run_tab.select(run_summary, run_inputs, ui.run_md).then(reattach, None, ui.run_outputs).then(
         run_summary, run_inputs, ui.run_md)
     ui.start_btn.click(start_run, run_inputs, ui.run_outputs, concurrency_id="run").then(
-        lambda: gr.update(interactive=True), None, ui.start_btn).then(run_summary, run_inputs, ui.run_md)
+        lambda: gr.update(interactive=True), None, ui.start_btn).then(run_summary, run_inputs, ui.run_md).then(
+        runs_html, None, ui.runs_md)
+    ui.run_tab.select(runs_html, None, ui.runs_md)
     ui.cancel_btn.click(cancel_run, None, None, queue=False)
     ui.watch.input(toggle_watch, ui.watch, [ui.watch_md, ui.watch])
     ui.timer.tick(tick, None, [ui.watch_md, ui.watch, *ui.run_outputs], show_progress="hidden")

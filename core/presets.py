@@ -88,7 +88,9 @@ def save_preset(name: str, settings: Settings, preset_dir: Path | None = None) -
     if existing and existing.get("name", name) != name:
         raise ValueError(f"A preset called '{existing['name']}' already exists with a name that close; "
                          "choose another name, or select that preset to update it")
-    write_json(path, {"name": name, "settings": settings.to_dict()})
+    data = settings.to_dict()
+    data.pop("match_reference", None)   # a reference photo belongs to one project, not to a preset
+    write_json(path, {"name": name, "settings": data})
     return path
 
 

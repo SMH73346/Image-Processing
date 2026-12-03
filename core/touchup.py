@@ -118,6 +118,9 @@ def editing_view(src: Path, cache_dir: Path, s: Settings, on: str = "background"
     if s.has("cleanup"):
         rgba = cleanup.clean_cutout(rgba, rgba.convert("RGB"), s.min_part, s.dark_bg_threshold,
                                     keep=keep_mask(cache_dir, src.stem, rgba.size))
+    if s.fine_edges:
+        from .edges import refine_cutout
+        rgba = refine_cutout(rgba)
     if max(rgba.size) > WORK_MAX:
         rgba.thumbnail((WORK_MAX, WORK_MAX), Image.LANCZOS)
     style = s.background if on == "background" and s.background != "transparent" else "checker"

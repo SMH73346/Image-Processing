@@ -84,6 +84,13 @@ If anything doesn't match the expected result, note the step number and what you
 - [ ] **56.** In **3 · Check**, switch **Slider / Side by side / Full resolution** → the view changes for the current image.
 - [ ] **57.** In **2 · Process**, tick **Watch the photo folder**, then copy a new photo into the photo folder → within about 10 s it's processed and appears in the log.
 - [ ] **58.** Choose AI model **Faster (BiRefNet lite)** and click **Refresh preview** on an image without a cut-out → the first time it downloads the model (internet needed), then cuts out noticeably faster than Best quality.
+- [ ] **59.** **Setup → Project → Manage this project** shows sizes. Click **Clear thumbnails, previews and ZIPs** → a message says how much was freed; the gallery still shows (thumbnails are re-made).
+- [ ] **60.** Type `Test copy`, click **Duplicate** → a new project opens with the same photos and settings and nothing done yet; Process says 0 need the AI (the cut-outs are shared).
+- [ ] **61.** In `Test copy`, click **Archive project** → it disappears from the list; tick **Show archived projects** to see it. Then type `Test copy` in the delete box and click **Delete project** → it's gone; `Test` and its photos are untouched.
+- [ ] **62.** In **Settings & preview → Colour match**, pick a photo whose colours look right → the preview of a differently lit photo moves towards it; Strength 0 % turns it off.
+- [ ] **63.** Tick **Fine edges** with a fluffy or hairy product as the preview → its edge follows the strands more closely.
+- [ ] **64.** Click ☀ in the header → the light theme; reload the page → it stays light. Click again → dark.
+- [ ] **65.** After a run, **2 · Process → Recent runs** lists it; the log file it names is in the project's `runs` folder.
 
 ## Clean up afterwards
 - [ ] Delete `Image Processing\projects\test` and the `Test Photos` folder.

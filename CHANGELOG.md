@@ -5,6 +5,21 @@ Versions follow `MAJOR.MINOR.PATCH`: fixes raise PATCH, new features raise MINOR
 
 ## [Unreleased]
 
+### Looking after projects
+- **Manage this project** (Setup → Project): see how much space each part takes; clear thumbnails, previews and old ZIPs; rename (the folder and saved paths move along), duplicate (same photos and settings, sharing the cut-outs: no AI work repeated), archive (hidden from the list until *Show archived projects*), or delete (type the name to confirm; original photos are never touched, and cut-outs another project shares are kept).
+- **Run history:** every run saves its full log in the project's `runs/` folder, and 2 · Process lists the recent runs.
+
+### Better images
+- **Colour match:** pick a reference photo, and every photo's white balance and brightness are adjusted so its backdrop matches the reference's. Shots from different sessions or light then look like one set. A strength slider sets how much.
+- **Fine edges:** the cut-out's edge follows hair, fur, fringes and soft edges more closely (a guided filter; under a second per image, and it works on existing cut-outs). rembg's own alpha matting was tried first but needed about 2 GB of memory for one 1200 × 900 photo.
+
+### Light theme
+- ☀ in the header switches between the dark and a new light theme; the browser remembers the choice.
+
+### Graphics card
+- The AI uses the graphics card through DirectML when the `onnxruntime-directml` build is installed (see README), and the ⚙ App screen says what it runs on. If the card runs out of memory, that image is redone on the CPU and the CPU is used from then on.
+- Measured on the development PC (Intel UHD integrated graphics, 1 GB): DirectML loaded but ran out of memory on every image, so the CPU stays the default. One 1200 × 900 photo on the CPU: *Faster* model 19 s, *Best quality* 41–58 s.
+
 ## [2.0.0] - 2026-12-02
 Product Image Studio is now **Plinth**. Version 2 makes the app safe with real-world folders, rebuilds the look and layout, and adds the tools a catalogue team needs to check and deliver images. Existing projects, cut-outs and presets keep working, and images already done stay done.
 

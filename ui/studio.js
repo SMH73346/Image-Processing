@@ -1,5 +1,25 @@
 () => {
-  document.body.classList.add('dark');  // Darkroom: always dark
+  document.body.classList.add('dark');  // Gradio's own dark variants; Plinth's light theme overrides on top
+
+  // Light / dark: the header's sun-moon button switches; the choice is remembered in this browser.
+  const lightCss = __LIGHT_CSS__;
+  const setTheme = (light) => {
+    let tag = document.getElementById('plinth-light-css');
+    if (light && !tag) {
+      tag = document.createElement('style');
+      tag.id = 'plinth-light-css';
+      tag.textContent = lightCss;
+      document.head.appendChild(tag);
+    }
+    document.body.classList.toggle('plinth-light', light);
+    try { localStorage.setItem('plinth-theme', light ? 'light' : 'dark'); } catch (e) {}
+  };
+  let saved = null;
+  try { saved = localStorage.getItem('plinth-theme'); } catch (e) {}
+  setTheme(saved === 'light');
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-plinth-theme]')) setTheme(!document.body.classList.contains('plinth-light'));
+  });
 
   // Tabs: draw the "1 ·" prefix of each tab label in small mono (Gradio tab labels are plain text).
   const numberTabs = () => {

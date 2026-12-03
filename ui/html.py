@@ -146,4 +146,6 @@ def header(project: str | None, status: list[tuple[str, str]]) -> str:
     from .theme import BRAND
     return (f"<header class='ghdr'><div class='ttl'><span class='logo'>{icon('plinth', 17)}</span>"
             f"<span class='name'>{esc(BRAND['name'])}</span><span class='tagline'>{esc(BRAND['tagline'])}</span>"
-            f"</div>{proj}<span class='sp'></span>{pills}</header>")
+            f"</div>{proj}<span class='sp'></span>{pills}"
+            f"<button class='themebtn' type='button' data-plinth-theme title='Light / dark theme' "
+            f"aria-label='Switch between the light and dark theme'>{icon('sun', 16)}</button></header>")

@@ -133,7 +133,18 @@ def settings_to_values(s: Settings) -> list:
         inv(MODEL_LABELS).get(s.model, s.model),
         [lbl for lbl, spec in EXTRA_LABELS.items() if spec in s.extras],
         inv(CHECK_LABELS).get(s.check, "No check"),
+        match_choice(s), round(s.match_strength * 100), s.fine_edges,
     ]
+
+
+MATCH_OFF = "Off"
+
+
+def match_choice(s: Settings):
+    """The colour-reference dropdown: Off, or one of the open project's photos."""
+    stems = [f.stem for f in APP.project.images()] if APP.project else []
+    value = Path(s.match_reference).stem if s.match_reference else MATCH_OFF
+    return gr.update(choices=[MATCH_OFF, *stems], value=value if value in stems else MATCH_OFF)
 
 
 def _whole_number(value, label: str) -> int:
@@ -148,7 +159,7 @@ def _whole_number(value, label: str) -> int:
 
 def values_to_settings(base: Settings, steps, bg, color, shadow, strength, shape, size, fill,
                        upscale, keep_edges, fmt, quality, pattern, model=None, extras=None,
-                       check=None) -> Settings:
+                       check=None, match=None, match_strength=None, fine_edges=None) -> Settings:
     """The widgets' values as Settings. Typed-in values that aren't numbers are refused with a
     message (the schema in core.settings then checks ranges)."""
     return replace(
@@ -164,7 +175,21 @@ def values_to_settings(base: Settings, steps, bg, color, shadow, strength, shape
         extras=[EXTRA_LABELS[x] for x in (extras or [])]
                + [e for e in base.extras if e not in EXTRA_LABELS.values()],
         check=CHECK_LABELS.get(check, base.check) if check is not None else base.check,
+        match_reference=_match_path(match, base),
+        match_strength=float(match_strength) / 100 if match_strength is not None else base.match_strength,
+        fine_edges=bool(fine_edges) if fine_edges is not None else base.fine_edges,
     )
+
+
+def _match_path(choice, base: Settings) -> str:
+    if isinstance(choice, dict):          # a dropdown update (settings_to_values) rather than a value
+        choice = choice.get("value")
+    if choice is None:
+        return base.match_reference
+    if choice == MATCH_OFF or APP.project is None:
+        return ""
+    src = find_source(APP.project, choice)
+    return str(src) if src else ""
 
 
 def issues_html(s: Settings) -> str:

@@ -33,6 +33,7 @@ class Project:
     settings: dict = field(default_factory=lambda: Settings().to_dict())
     created: float = field(default_factory=time.time)
     updated: float = field(default_factory=time.time)
+    archived: bool = False        # hidden from the project list unless archived ones are shown
 
     @property
     def slug(self) -> str:
@@ -203,10 +204,15 @@ def settings_hash(s: Settings) -> str:
     d.pop("check", None)
     if not d.get("extras"):
         d.pop("extras", None)
+    if not d.get("fine_edges"):
+        d.pop("fine_edges", None)
+    if not d.get("match_reference"):                 # colour match off: strength changes nothing
+        d.pop("match_reference", None)
+        d.pop("match_strength", None)
     return hashlib.md5(json.dumps(d, sort_keys=True).encode()).hexdigest()[:12]
 
 
-def list_projects() -> list[Project]:
+def list_projects(include_archived: bool = False) -> list[Project]:
     projects = []
     if PROJECTS_DIR.exists():
         for p in PROJECTS_DIR.glob("*/project.json"):
@@ -215,6 +221,7 @@ def list_projects() -> list[Project]:
             except Exception:
                 print(f"Warning: skipped a project that can't be read: {p}")
                 continue
+    projects = [p for p in projects if include_archived or not p.archived]
     return sorted(projects, key=lambda p: p.updated, reverse=True)
 
 

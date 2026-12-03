@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 
-from . import background, cleanup, color, cutout, export, framing, touchup
+from . import background, cleanup, color, colormatch, cutout, edges, export, framing, touchup
 from .settings import STEPS, Settings, extra_folder, parse_extra
 
 from .color import HEIF
@@ -162,6 +162,13 @@ def process_image(src: Path, s: Settings, cache_dir: Path, out_dir: Path,
                 rgba = cleanup.clean_cutout(rgba, rgba.convert("RGB"), s.min_part, s.dark_bg_threshold,
                                             keep=touchup.keep_mask(Path(cache_dir), src.stem, rgba.size))
 
+            if s.fine_edges:
+                rgba = edges.refine_cutout(rgba)
+
+            if s.match_reference:                          # colours matched before the backdrop is replaced
+                rgba = colormatch.match(rgba, colormatch.reference_rgb(Path(s.match_reference), Path(cache_dir)),
+                                        s.match_strength)
+
             if s.has("framing"):
                 cw, ch = framing.canvas_size(rgba.width, rgba.height, s.size, s.shape)
                 layer = framing.place_product(rgba, cw, ch, s.fill, s.center_y, s.max_upscale,
@@ -175,6 +182,9 @@ def process_image(src: Path, s: Settings, cache_dir: Path, out_dir: Path,
                 img = layer  # transparent cut-out
         else:
             img = color.open_image(src, keep_alpha=True)  # upright, 8-bit sRGB, alpha kept
+            if s.match_reference:
+                img = colormatch.match(img, colormatch.reference_rgb(Path(s.match_reference), Path(cache_dir)),
+                                       s.match_strength)
             if s.has("framing"):
                 img = framing.frame_image(img, s.size, s.shape, s.pad_color)
 

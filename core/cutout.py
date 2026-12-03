@@ -26,15 +26,55 @@ def model_on_disk(model: str = DEFAULT_MODEL) -> bool:
     return model_file(model).exists()
 
 
-def load_model(model: str = "birefnet-general"):
-    """Load (and on first use download, ~1 GB) the segmentation model. Safe to call repeatedly."""
+_gpu_failed = False   # set when the graphics card failed a cut-out: the CPU is used from then on
+
+
+def gpu_available() -> bool:
+    """True when ONNX Runtime can use the graphics card through DirectML (the onnxruntime-directml
+    build is installed and PLINTH_CPU_ONLY isn't set), and it hasn't failed in this session."""
+    if os.environ.get("PLINTH_CPU_ONLY") or _gpu_failed:
+        return False
+    try:
+        import onnxruntime as ort
+        return "DmlExecutionProvider" in ort.get_available_providers()
+    except Exception:
+        return False
+
+
+def accelerator() -> str:
+    if _gpu_failed:
+        return "CPU (the graphics card ran out of memory, so the CPU is used)"
+    return "graphics card (DirectML)" if gpu_available() else "CPU"
+
+
+def _on_gpu(session) -> bool:
+    try:
+        return session.inner_session.get_providers()[0] == "DmlExecutionProvider"
+    except Exception:
+        return False
+
+
+def load_model(model: str = DEFAULT_MODEL):
+    """Load (and on first use download) the segmentation model, on the graphics card when DirectML is
+    available, else on the CPU. Safe to call repeatedly."""
     if model not in _sessions:
         from rembg import new_session
+        if gpu_available():
+            import onnxruntime as ort
+            opts = ort.SessionOptions()
+            opts.enable_mem_pattern = False                     # DirectML needs these two
+            opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+            try:
+                _sessions[model] = new_session(model, sess_opts=opts,
+                                               providers=["DmlExecutionProvider", "CPUExecutionProvider"])
+                return _sessions[model]
+            except Exception as e:  # a driver that DirectML can't use: fall back to the CPU
+                print(f"Warning: the graphics card couldn't be used ({e}); using the CPU.")
         _sessions[model] = new_session(model)
     return _sessions[model]
 
 
-def model_loaded(model: str = "birefnet-general") -> bool:
+def model_loaded(model: str = DEFAULT_MODEL) -> bool:
     return model in _sessions
 
 
@@ -54,9 +94,23 @@ def cut_out(src: Path, model: str = "birefnet-general", seg_max: int = 3000) -> 
     if max(img.size) > seg_max:
         img.thumbnail((seg_max, seg_max), Image.LANCZOS)
     # the model's sigmoid overflows harmlessly on very confident pixels (result is exactly 0 or 1)
-    with warnings.catch_warnings(), np.errstate(over="ignore"):
-        warnings.filterwarnings("ignore", message="overflow encountered", category=RuntimeWarning)
-        mask = remove(img, session=load_model(model), only_mask=True)
+    def run():
+        with warnings.catch_warnings(), np.errstate(over="ignore"):
+            warnings.filterwarnings("ignore", message="overflow encountered", category=RuntimeWarning)
+            return remove(img, session=load_model(model), only_mask=True)
+
+    try:
+        mask = run()
+    except Exception as e:
+        # A graphics card can load the model and still fail on a big image (an integrated one with 1 GB
+        # did, every time): redo it on the CPU and stay on the CPU for the rest of the session.
+        if not _on_gpu(_sessions.get(model)):
+            raise
+        global _gpu_failed
+        print(f"Warning: the graphics card failed a cut-out ({str(e)[:120]}…); using the CPU from now on.")
+        _gpu_failed = True
+        _sessions.clear()
+        mask = run()
     rgba = img.copy()
     rgba.putalpha(mask.convert("L"))
     return rgba

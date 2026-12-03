@@ -6,6 +6,7 @@ import gradio as gr
 
 from core import list_presets
 from core.pipeline import duplicate_names
+from core import housekeeping
 from core.projects import Project, create_project, list_projects, load_project
 from core.sheets import thumbnail
 from ui import h
@@ -14,7 +15,7 @@ from ui import layout as L
 from . import run, settings
 from services import speed
 
-from .common import (APP, ROOT, UserError, fmt_time, header_html, need_project,
+from .common import (APP, ROOT, UserError, fmt_time, header_html, kb, need_project,
                      settings_to_values, thumbs_dir, validation_md)
 
 
@@ -46,8 +47,14 @@ def project_gallery(p: Project | None, n: int = 36) -> list:
     return [(str(thumbnail(f, thumbs_dir(p), 320)), f.stem) for f in p.images()[:n]]
 
 
-def project_names() -> list[str]:
-    return [p.name for p in list_projects()]
+def project_names(include_archived: bool = False) -> list:
+    """Dropdown choices: (label, name). Archived projects are listed only when asked for, and the open
+    project is always listed (marked) even if it's archived."""
+    shown = list_projects(include_archived=include_archived)
+    current = APP.project
+    if current is not None and current.archived and all(q.slug != current.slug for q in shown):
+        shown.append(current)
+    return [((f"{q.name} (archived)" if q.archived else q.name), q.name) for q in shown]
 
 
 def load_into_ui(p: Project) -> tuple:
@@ -101,6 +108,76 @@ def open_folder(kind: str):
     os.startfile(path)  # Windows Explorer
 
 
+# ------------------------------------------------------------------ manage the open project
+def usage_html(p: Project | None) -> str:
+    if p is None:
+        return h.para("Open a project first.", "small muted")
+    rows = housekeeping.usage(p)
+    lines = "".join(f"<div><span class='muted'>{h.esc(label)}</span><b>{kb(size)}</b>"
+                    f"{' <span class=faint>· can be cleared</span>' if safe else ''}</div>"
+                    for label, size, safe in rows if size)
+    return f"<div class='gusage'>{lines or h.para('Nothing stored yet.', 'small muted')}</div>"
+
+
+def manage_outputs(p: Project | None) -> tuple:
+    """(usage, archive button, delete confirmation box) for the open project."""
+    label = "Unarchive project" if p is not None and p.archived else "Archive project"
+    return usage_html(p), gr.update(value=label), gr.update(value="")
+
+
+def clear_project_caches():
+    p = need_project()
+    freed = housekeeping.clear_caches(p)
+    gr.Info(f"Cleared {kb(freed)}. Thumbnails and previews are re-made when needed.")
+    return usage_html(p)
+
+
+def rename_current(new_name):
+    p = need_project()
+    try:
+        p = housekeeping.rename_project(p, new_name)
+    except (ValueError, OSError) as e:
+        raise UserError(f"Couldn't rename: {e}" if isinstance(e, OSError) else str(e))
+    gr.Info(f"Renamed to '{p.name}'.")
+    return (*load_into_ui(p), *manage_outputs(p), "")
+
+
+def duplicate_current(new_name):
+    p = need_project()
+    try:
+        q = housekeeping.duplicate_project(p, new_name)
+    except ValueError as e:
+        raise UserError(str(e))
+    gr.Info(f"'{q.name}' created: the same photos and settings, sharing the cut-outs. It's open now.")
+    return (*load_into_ui(q), *manage_outputs(q), "")
+
+
+def toggle_archive(show_archived):
+    p = need_project()
+    housekeeping.set_archived(p, not p.archived)
+    gr.Info(f"'{p.name}' {'archived: hidden from the list, still open now' if p.archived else 'is back in the list'}.")
+    return gr.update(choices=project_names(show_archived), value=p.name), *manage_outputs(p)
+
+
+def delete_current(confirm, n_settings: int):
+    p = need_project()
+    if (confirm or "").strip() != p.name:
+        raise UserError(f"To delete, type the project's name exactly: {p.name}")
+    freed = housekeeping.delete_project(p)
+    APP.project = None
+    gr.Info(f"'{p.name}' deleted ({kb(freed)} freed). Your original photos weren't touched.")
+    return (*on_load(n_settings), *manage_outputs(APP.project))
+
+
+def delete_note(p: Project | None) -> str:
+    if p is None:
+        return ""
+    size, notes = housekeeping.delete_plan(p)
+    return h.hint(f"Deleting removes the project's folder ({kb(size)}): settings, review status, and the "
+                  "cut-outs and finished images kept inside it. Original photos are never touched."
+                  + "".join(f"<br>{h.esc(n)}" for n in notes))
+
+
 def on_load(n_settings: int):
     """Reopen the most recent project when the page loads."""
     projects = list_projects()
@@ -115,6 +192,7 @@ def layout(ui) -> None:
     with gr.Row():
         with L.side_panel(width=340):
             ui.project_dd = gr.Dropdown(project_names(), label="Open a project", value=None)
+            ui.show_archived = gr.Checkbox(label="Show archived projects", value=False, elem_classes=L.PLAIN_CHIP)
             ui.open_btn = L.button("Open project", variant="primary", full=True)
             with gr.Accordion("New project", open=not project_names()):
                 ui.np_name = gr.Textbox(label="Project name", placeholder="e.g. Catalogue October")
@@ -129,6 +207,17 @@ def layout(ui) -> None:
                     ui.np_out_btn = L.button("Browse…", scale=0)
                 ui.np_preset = gr.Dropdown(list_presets(), value="Shopify product", label="Start from preset")
                 ui.create_btn = L.button("Create project", variant="primary", full=True)
+            with gr.Accordion("Manage this project", open=False):
+                ui.pm_usage = L.html(usage_html(None))
+                ui.pm_clear = L.button("Clear thumbnails, previews and ZIPs", icon="trash", full=True, size="sm")
+                ui.pm_name = gr.Textbox(label="New name", placeholder="for Rename or Duplicate")
+                with L.actions(tall=False):
+                    ui.pm_rename = L.button("Rename", size="sm")
+                    ui.pm_duplicate = L.button("Duplicate", size="sm")
+                ui.pm_archive = L.button("Archive project", size="sm", full=True)
+                ui.pm_delete_note = L.html()
+                ui.pm_confirm = gr.Textbox(label="To delete, type the project's name")
+                ui.pm_delete = L.button("Delete project", icon="trash", variant="stop", full=True, size="sm")
             with L.actions(tall=False):
                 L.button("Open source folder", icon="folder", size="sm").click(lambda: open_folder("source"))
                 L.button("Open output folder", icon="folder", size="sm").click(lambda: open_folder("output"))
@@ -149,3 +238,19 @@ def wire(ui, demo: gr.Blocks) -> None:
     ui.np_out_btn.click(browse_folder, ui.np_out, ui.np_out)
     n = len(ui.settings_widgets)
     demo.load(lambda: on_load(n), None, ui.project_outputs).then(*preview)
+
+    manage = [ui.pm_usage, ui.pm_archive, ui.pm_confirm]
+    refresh_manage = (lambda: (*manage_outputs(APP.project), delete_note(APP.project)), None,
+                      [*manage, ui.pm_delete_note])
+    ui.show_archived.input(lambda a: gr.update(choices=project_names(a)), ui.show_archived, ui.project_dd)
+    ui.pm_clear.click(clear_project_caches, None, ui.pm_usage)
+    ui.pm_rename.click(rename_current, ui.pm_name, [*ui.project_outputs, *manage, ui.pm_name]).then(
+        *refresh_manage).then(*preview)
+    ui.pm_duplicate.click(duplicate_current, ui.pm_name, [*ui.project_outputs, *manage, ui.pm_name]).then(
+        *refresh_manage).then(*preview)
+    ui.pm_archive.click(toggle_archive, ui.show_archived, [ui.project_dd, *manage])
+    ui.pm_delete.click(lambda c: delete_current(c, n), ui.pm_confirm, [*ui.project_outputs, *manage]).then(
+        *refresh_manage).then(*preview)
+    ui.open_btn.click(*refresh_manage)
+    ui.create_btn.click(*refresh_manage)
+    demo.load(*refresh_manage)

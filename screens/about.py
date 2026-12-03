@@ -25,8 +25,10 @@ def model_line(model: str) -> str:
 def model_info() -> str:
     from .common import current_model
     rows = [("Version:", h.span(__version__, "mono")),
-            ("AI models:", "BiRefNet, run locally on this PC's CPU. No internet needed after the one-time "
+            ("AI models:", "BiRefNet, run locally on this PC. No internet needed after the one-time "
                            "download. The model each project uses is set in Setup → Settings & preview.")]
+    rows.append(("Runs on:", f"{cutout.accelerator()}" + (
+        "" if cutout.gpu_available() else " · install onnxruntime-directml to use a graphics card")))
     for key, label in cutout.MODELS.items():
         mark = " · this project" if key == current_model() else ""
         rows.append((f"{label}{mark}:", model_line(key)))

@@ -9,11 +9,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from core import cutout
+from core.pipeline import ImageResult, run_batch
+from core.projects import Project, settings_hash
+from core.settings import Settings
+from core.storage import read_json, write_json
 
 from . import speed
-from core.pipeline import ImageResult, run_batch
-from core.projects import Project
-from core.settings import Settings
 
 LOG_LINES = 300
 
@@ -45,7 +46,8 @@ class Job:
     done: int = 0
     failed: int = 0
     label: str = "Starting…"
-    log: list[tuple[str, str]] = field(default_factory=list)
+    log: list[tuple[str, str]] = field(default_factory=list)          # the last LOG_LINES, for the page
+    full_log: list[tuple[str, str]] = field(default_factory=list)     # everything, for the saved log
     last_out: Path | None = None
     finished: bool = False
     cancel_event: threading.Event = field(default_factory=threading.Event)
@@ -63,11 +65,13 @@ class Job:
             self.done += 1
             if r.ok:
                 self.last_out = r.out
-                self.log.append(("ok", f"{r.src.name} → {r.out.name} ({r.message}, {r.seconds:.0f}s"
-                                       f"{', AI' if r.used_ai else ''})"))
+                line = ("ok", f"{r.src.name} → {r.out.name} ({r.message}, {r.seconds:.0f}s"
+                              f"{', AI' if r.used_ai else ''})")
             else:
                 self.failed += 1
-                self.log.append(("err", f"{r.src.name}: {r.message}"))
+                line = ("err", f"{r.src.name}: {r.message}")
+            self.log.append(line)
+            self.full_log.append(line)
             # images finish out of order when several run at once, so name the last one finished
             self.label = (f"Last finished: {r.src.name} · working on the next…" if self.done < len(self.files)
                           else "Finishing…")
@@ -76,6 +80,7 @@ class Job:
     def _note(self, tone: str, text: str) -> None:
         with self._lock:
             self.log.append((tone, text))
+            self.full_log.append((tone, text))
 
     def _run(self) -> None:
         s = self.settings
@@ -96,12 +101,18 @@ class Job:
             self._note("err", f"Error: {e}")
         finally:
             with self._lock:
-                self.finished, self.ended = True, time.time()
+                self.ended = time.time()
                 if self.cancel_event.is_set() and self.done < len(self.files):
                     self.label = f"Cancelled after {self.done} image(s)."
                 else:
                     self.label = (f"Finished: {self.done - self.failed} done, {self.failed} failed. "
                                   "Go to Check, then Deliver.")
+            try:  # the history is written before the run counts as finished, so whoever waits sees it
+                save_history(self)
+            except Exception as e:  # a history that can't be written never spoils the run itself
+                print(f"Warning: couldn't save the run history: {e}")
+            with self._lock:
+                self.finished = True
 
     # ------------------------------------------------------------ page side
     def snapshot(self) -> Snapshot:
@@ -112,6 +123,41 @@ class Job:
             return Snapshot(self.project.name, len(self.files), self.done, self.failed, elapsed, eta,
                             self.label, list(self.log), self.last_out, self.finished,
                             self.cancel_event.is_set())
+
+
+# ------------------------------------------------------------ run history
+HISTORY_KEEP = 50
+
+
+def save_history(job: Job) -> None:
+    """Keep a record of the run in the project: runs/<time>.log (every line) and runs.json (a summary
+    of the last HISTORY_KEEP runs)."""
+    p = job.project
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(job.started))
+    runs = p.dir / "runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    marks = {"ok": "OK  ", "err": "FAIL"}
+    lines = [f"{p.name} · run started {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(job.started))}",
+             f"{len(job.files)} image(s) · steps: {', '.join(job.settings.steps)} · {job.settings.format} "
+             f"{job.settings.size}px", ""]
+    lines += [f"{marks.get(t, '    ')} {text}" for t, text in job.full_log]
+    lines += ["", job.label]
+    log_path = runs / f"{stamp}.log"
+    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    entry = {"started": job.started, "ended": job.ended, "images": len(job.files), "done": job.done,
+             "failed": job.failed, "cancelled": job.cancel_event.is_set() and job.done < len(job.files),
+             "log": log_path.name, "settings": settings_hash(job.settings)}
+    history = read_json(p.dir / "runs.json", [])
+    history = (history if isinstance(history, list) else []) + [entry]
+    write_json(p.dir / "runs.json", history[-HISTORY_KEEP:])
+    for old in sorted(runs.glob("*.log"))[:-HISTORY_KEEP]:       # keep the logs that the list mentions
+        old.unlink(missing_ok=True)
+
+
+def history(p: Project, n: int = 10) -> list[dict]:
+    """The project's last n runs, newest first."""
+    data = read_json(p.dir / "runs.json", [])
+    return list(reversed(data if isinstance(data, list) else []))[:n]
 
 
 _current: Job | None = None
