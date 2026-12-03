@@ -4,8 +4,13 @@ nothing installed - Python, all libraries, the AI model and the app are inside.
   .venv\Scripts\python.exe build_portable.py [--out C:\path\to\folder] [--no-zip]
 
 Result (default): ..\_portable\Plinth\  and  ..\_portable\Plinth-portable.zip
+
+Works on any Windows PC (and in the GitHub release workflow, .github/workflows/release.yml): Python and
+the libraries come from the environment running this script, the AI model from where the app keeps it
+(REMBG_HOME, else %USERPROFILE%\.rembg).
 """
 import argparse
+import os
 import shutil
 import sys
 import time
@@ -14,8 +19,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PYTHON_HOME = Path(sys.base_prefix)                     # the Python install the .venv was made from
-SITE_PACKAGES = HERE / ".venv" / "Lib" / "site-packages"
-SYSTEM32 = Path(r"C:\Windows\System32")
+# the libraries of the environment running this script (normally .venv), else the project's .venv
+SITE_PACKAGES = (Path(sys.prefix) if sys.prefix != sys.base_prefix else HERE / ".venv") / "Lib" / "site-packages"
+SYSTEM32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
 # Visual C++ runtime, shipped next to python.exe so PCs without the VC++ redistributable work too.
 VC_RUNTIME = ["msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "vcruntime140.dll", "vcruntime140_1.dll",
               "concrt140.dll", "vcomp140.dll"]
@@ -73,6 +79,7 @@ HOW TO USE
 OTHER FILES
 - Command line.bat   command prompt for the command-line tool (process.py)
 - app\\README.md      full documentation (tabs, steps, presets, command line)
+- app\\INSTALL.md     install guide (SmartScreen warning, where projects are, updating)
 - app\\TEST-CHECKLIST.md   step-by-step test list
 - app\\projects\\      your projects are saved here (settings, review status, results)
 
@@ -89,6 +96,9 @@ def size_mb(path: Path) -> float:
 
 
 def build(out: Path) -> Path:
+    if not (SITE_PACKAGES / "gradio").exists():
+        raise SystemExit(f"Libraries not found in {SITE_PACKAGES} - run Setup.bat first, then run this "
+                         r"script with .venv\Scripts\python.exe")
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -123,6 +133,8 @@ def build(out: Path) -> Path:
         shutil.copytree(HERE / d, app / d, ignore=SKIP_NAMES)
     for f in APP_FILES:
         shutil.copy2(HERE / f, app / f)
+    if (HERE / "docs" / "INSTALL.md").exists():
+        shutil.copy2(HERE / "docs" / "INSTALL.md", app / "INSTALL.md")
     if (HERE / "presets").exists():
         shutil.copytree(HERE / "presets", app / "presets")
     (app / "projects").mkdir()
@@ -131,7 +143,8 @@ def build(out: Path) -> Path:
     sys.path.insert(0, str(HERE))
     from core.cutout import DEFAULT_MODEL, MODELS, model_file
     if not model_file(DEFAULT_MODEL).exists():
-        raise SystemExit("AI model not found - open the app once and load the model first.")
+        raise SystemExit(f"AI model not found at {model_file(DEFAULT_MODEL)} - run Setup.bat, or:\n"
+                         '  python -c "from core.cutout import load_model; load_model()"')
     for model in MODELS:
         src = model_file(model)
         if src.exists():
