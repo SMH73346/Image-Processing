@@ -4,7 +4,9 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .icons import PATHS, icons_css
-from .theme import TOKENS
+import json
+
+from .theme import LIGHT, SCALE, TOKENS, gradio_vars
 
 UI_DIR = Path(__file__).resolve().parent
 FONTS_DIR = UI_DIR / "fonts"
@@ -40,7 +42,7 @@ def fonts_css() -> str:
 def vars_css() -> str:
     search = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a9b3' "
               f"stroke-width='1.9' stroke-linecap='round'><path d='{PATHS['search']}'/></svg>")
-    vars_ = ";".join(f"--{k}:{v}" for k, v in TOKENS.items())
+    vars_ = ";".join(f"--{k}:{v}" for k, v in {**TOKENS, **SCALE}.items())
     return f":root{{{vars_};--search-ico:url(\"data:image/svg+xml,{search.replace('<', '%3C').replace('>', '%3E')}\")}}"
 
 
@@ -48,5 +50,15 @@ def css() -> str:
     return "\n".join([vars_css(), fonts_css(), icons_css(), (UI_DIR / "studio.css").read_text(encoding="utf-8")])
 
 
+def light_css() -> str:
+    """The light theme: Plinth's colour variables and Gradio's theme variables with the light palette.
+    The page adds it as its own <style> when the light theme is on (it bypasses Gradio's rewriting of
+    custom CSS), scoped to body.plinth-light so it only applies when chosen."""
+    ours = ";".join(f"--{k}:{v}" for k, v in LIGHT.items() if k not in ("font", "mono"))
+    theirs = ";".join(f"--{k.replace('_', '-')}:{v}" for k, v in gradio_vars(LIGHT).items())
+    return f"body.plinth-light, body.plinth-light .gradio-container, body.plinth-light .dark {{{ours};{theirs}}}"
+
+
 def js() -> str:
-    return (UI_DIR / "studio.js").read_text(encoding="utf-8")
+    """studio.js, with the light theme's CSS filled in."""
+    return (UI_DIR / "studio.js").read_text(encoding="utf-8").replace("__LIGHT_CSS__", json.dumps(light_css()))

@@ -1,10 +1,10 @@
-/* Product Image Studio: Darkroom look (Design/*: studio.css .t-dark + gr.css).
+/* Plinth: the Darkroom look with the Plinth brand (tokens in ui/tokens.json).
    The colour variables (--bg, --panel, …), @font-face rules and the .i-<icon> rules are written in
    front of this file by ui/assets.py. Order: base · shell · Gradio components · HTML pieces · pages. */
 
 /* ================================================================ base */
 body, .gradio-container { background: var(--bg) !important; color: var(--text); }
-.gradio-container { max-width: none !important; padding: 0 32px 32px !important; font-size: 13px;
+.gradio-container { max-width: none !important; padding: 0 clamp(12px, 2.5vw, 32px) 32px !important; font-size: var(--type-body);
   line-height: 1.45; -webkit-font-smoothing: antialiased; }
 .gradio-container .main, .gradio-container .wrap.contain { max-width: none !important; }
 .gradio-container .contain { padding: 0 !important; }
@@ -19,9 +19,12 @@ footer { display: none !important; }
 
 /* ================================================================ shell: header + tabs */
 .ghdr { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.ghdr .ttl { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
+.ghdr .ttl { display: flex; align-items: baseline; gap: 10px; }
+.ghdr .ttl .logo { align-self: center; }
+.ghdr .ttl .name { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+.ghdr .ttl .tagline { font-size: var(--type-small); color: var(--faint); font-weight: 500; }
 .ghdr .sp { flex: 1; }
-.logo { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
+.logo { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
   background: var(--accent); color: var(--on-accent); flex: none; }
 .ghdr .proj { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;
   padding: 4px 10px; border: 1px solid var(--line); background: var(--panel); border-radius: 6px; }
@@ -77,7 +80,7 @@ footer { display: none !important; }
   padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
 .chip label:has(input:checked) { border-color: var(--accent); background: var(--panel3); }
 .chip.plain label { border-color: transparent !important; background: transparent !important; padding: 0; }
-.chip label span { font-size: 13px; color: var(--text); }
+.chip label span { font-size: var(--type-body); color: var(--text); }
 
 /* sliders: title + number box with ↺, then min · track · max */
 .gradio-container .slider_input_container { gap: 10px; font-family: var(--mono); font-size: 11px; color: var(--faint); }
@@ -85,7 +88,7 @@ footer { display: none !important; }
   font-family: var(--mono); font-size: 11px; color: var(--faint); }
 .gradio-container input[type=range] { height: 6px; border-radius: 999px; }
 .gradio-container input[type=range]::-webkit-slider-thumb { width: 16px; height: 16px; border-radius: 50%;
-  background: #fff; border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+  background: #fff; border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0,0,0,.35); }  /* white thumb: reads on both themes */
 .gradio-container .tab-like-container { border: 1px solid var(--line); border-radius: 6px; background: var(--panel2);
   height: 28px; overflow: hidden; }
 .gradio-container .tab-like-container input[type=number] { font-family: var(--mono); font-size: 12px; min-height: 0;
@@ -147,7 +150,7 @@ button.sm.ico-btn::before { width: 14px; height: 14px; }
 .well .thumbnail-item.selected, .well .thumbnail-item:focus-visible { outline: 2px solid var(--accent) !important;
   outline-offset: -1px; border-color: var(--accent) !important; }
 .well .caption-label { font-family: var(--mono) !important; font-size: 11px !important; color: var(--muted) !important;
-  background: rgba(16,16,18,.85) !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+  background: var(--tag-bg) !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
   max-width: none !important; border-radius: 0 !important; padding: 4px 8px !important; text-align: left; }
 .well .empty, .well .wrap.svelte-empty { color: var(--faint); }
 /* image editor (Touch-up): tool rail as in the design */
@@ -169,10 +172,10 @@ button.sm.ico-btn::before { width: 14px; height: 14px; }
 .gcard { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px;
   display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .ginset { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--panel2);
-  border-radius: 6px; font-size: 13px; }
+  border-radius: 6px; font-size: var(--type-body); }
 .ginset .gcode { display: block; margin-top: 4px; }
-.gh3 { font-size: 16px; font-weight: 600; margin: 0; color: var(--text); }
-.gpaths { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.gh3 { font-size: var(--type-title); font-weight: 600; margin: 0; color: var(--text); }
+.gpaths { display: flex; flex-direction: column; gap: 6px; font-size: var(--type-body); }
 .gpaths > div { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .gpaths .muted { width: 96px; flex: none; }
 .gcode { font-family: var(--mono); font-size: 12px; background: var(--panel2); border: 1px solid var(--line);
@@ -184,17 +187,18 @@ button.sm.ico-btn::before { width: 14px; height: 14px; }
   border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6px 10px;
   border-bottom-right-radius: 6px; }
 .gempty { display: grid; place-items: center; gap: 8px; color: var(--faint); min-height: 120px; text-align: center; }
-.note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 6px; font-size: 13px;
+.note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 6px; font-size: var(--type-body);
   color: var(--text); }
 .note .ic { flex: none; margin-top: 1px; }
 .note.info { background: var(--info-bg); } .note.info .ic { color: var(--ai); }
 .note.ok { background: var(--ok-bg); } .note.ok .ic { color: var(--ok); }
 .note.warn { background: var(--warn-bg); } .note.warn .ic { color: var(--warn); }
 .note.err { background: var(--err-bg); } .note.err .ic { color: var(--err); }
-.gmsg { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 8px 12px; border-radius: 6px; }
+.gmsg { display: flex; align-items: center; gap: 8px; font-size: var(--type-body); padding: 8px 12px; border-radius: 6px; }
 .gmsg.ok { color: var(--ok); background: var(--ok-bg); }
 .gmsg.warn { color: var(--warn); background: var(--warn-bg); }
 .gmsg.err { color: var(--err); background: var(--err-bg); }
+.gmsg.busy { color: var(--text); background: var(--accent-bg); }
 .gstack { display: flex; flex-direction: column; gap: 4px; }
 .grc { display: flex; flex-wrap: wrap; gap: 8px; }
 .badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px;
@@ -215,7 +219,8 @@ button.sm.ico-btn::before { width: 14px; height: 14px; }
 .ghint b { color: var(--muted); }
 .ghint ol { margin: 6px 0; padding-left: 18px; }
 .ghint .red { color: var(--err); } .ghint .green { color: var(--ok); }
-.gkv { display: grid; grid-template-columns: 170px minmax(0, 1fr); font-size: 13px; margin: 0; }
+.note ul.checks { margin: 4px 0 0; padding-left: 18px; }
+.gkv { display: grid; grid-template-columns: 170px minmax(0, 1fr); font-size: var(--type-body); margin: 0; }
 .gkv dt, .gkv dd { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .gkv dt { color: var(--muted); font-weight: 600; }
 .gkv dd { color: var(--text); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -248,3 +253,83 @@ button.sm.ico-btn::before { width: 14px; height: 14px; }
 /* Review: search field with an icon */
 .search input, .search textarea { padding-left: 34px !important; background-repeat: no-repeat;
   background-position: 10px 50%; background-size: 15px; background-image: var(--search-ico); }
+
+/* ================================================================ Plinth: stages + sub-screens */
+/* the ⚙ App tab sits apart, on the right of the four stages */
+.stages > .tab-wrapper button[role=tab]:last-of-type { margin-left: auto; }
+/* Setup and Check hold two screens each: a small segmented switch, not a second row of tabs */
+.subtabs > .tab-wrapper { border-bottom: 0 !important; margin-bottom: var(--space-4); }
+.subtabs > .tab-wrapper .tab-container[role=tablist] { display: inline-flex !important; width: auto !important;
+  gap: 2px !important; padding: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.subtabs > .tab-wrapper button[role=tab] { padding: 6px 14px !important; border: 0 !important; border-radius: 6px !important;
+  margin: 0 !important; font-size: var(--type-body) !important; }
+.subtabs > .tab-wrapper button[role=tab].selected { background: var(--panel3) !important; color: var(--accent) !important;
+  border: 0 !important; }
+
+/* ================================================================ responsive
+   Gradio prefixes rules inside @media with its own container classes, so selectors here start
+   below .gradio-container (a '.gradio-container …' selector would never match). */
+/* laptops: side panels narrow down, wells get shorter */
+@media (max-width: 1280px) {
+  .w-340 { flex: 0 0 300px !important; } .w-300 { flex: 0 0 260px !important; } .w-280 { flex: 0 0 240px !important; }
+}
+/* tablets and small windows: every row stacks, panels go full width, the header folds */
+@media (max-width: 1024px) {
+  .row { flex-wrap: wrap !important; }
+  .row > .column, .w-340, .w-300, .w-280 { flex: 1 1 100% !important; min-width: 0 !important; }
+  .gside { align-self: stretch; }
+  .actions { flex-wrap: wrap !important; }
+  .actions > * { flex: 1 1 calc(50% - 8px) !important; }
+  .ghdr { flex-wrap: wrap; gap: 10px; }
+  .ghdr .ttl .tagline { display: none; }
+  .pill .ptxt { display: none; }            /* status pills become their dot; hover shows the text */
+  .pill { padding: 0 9px; }
+  .glog { height: 260px; }
+}
+@media (max-width: 768px) {
+  .tab-wrapper button[role=tab] { padding: 10px 9px !important; }
+  .ghdr .proj small { display: none; }
+  .gpaths .muted { width: auto; }
+  .gkv { grid-template-columns: 1fr; } .gkv dt { border-bottom: 0; padding-bottom: 0; }
+}
+/* long paths: one line, cut at the start so the end of the path (the folder name) stays visible */
+.gpaths .gcode, .ginset .gcode { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl;
+  text-align: left; word-break: normal; max-width: 100%; }
+/* dark scrollbars everywhere (the gallery's was a bright native one) */
+* { scrollbar-color: var(--panel3) transparent; scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--panel3); border-radius: 999px; border: 2px solid var(--bg); }
+::-webkit-scrollbar-track { background: transparent; }
+/* Manage this project: storage used, one row per part */
+.gusage { display: flex; flex-direction: column; gap: 4px; font-size: var(--type-small); }
+.gusage > div { display: flex; gap: 8px; align-items: baseline; }
+.gusage .muted { flex: 1; }
+.gruns { display: flex; flex-direction: column; gap: 4px; font-size: var(--type-small); color: var(--muted); margin-top: var(--space-2); }
+/* light / dark switch in the header */
+.themebtn { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--panel); color: var(--muted); padding: 0; }
+.themebtn:hover { color: var(--accent); border-color: var(--accent); }
+/* next-step bar under the header: the four stages, what to do next, and a button that goes there */
+.gnext { display: flex; align-items: center; gap: 16px; margin: 12px 0 4px; padding: 10px 12px 10px 14px;
+  border: 1px solid var(--line); border-left: 3px solid var(--ai); border-radius: 8px; background: var(--panel);
+  font-size: var(--type-body); }
+.gnext.ok { border-left-color: var(--ok); } .gnext.warn { border-left-color: var(--warn); }
+.gsteps { display: flex; gap: 4px; flex: none; }
+.gstep { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 4px; border-radius: 999px;
+  font-size: var(--type-small); color: var(--faint); font-weight: 500; }
+.gstep i { font-style: normal; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 999px;
+  font-family: var(--mono); font-size: 10px; border: 1px solid var(--line); }
+.gstep.done { color: var(--muted); } .gstep.done i { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.gstep.here { color: var(--text); background: var(--panel2); }
+.gstep.here i { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.gnext-msg { flex: 1; min-width: 0; }
+.gnext-go { flex: none; cursor: pointer; border: 0; border-radius: 6px; padding: 8px 14px; font: inherit; font-weight: 600;
+  background: var(--accent); color: var(--on-accent); white-space: nowrap; }
+.gnext-go:hover { filter: brightness(1.08); }
+@media (max-width: 1024px) {
+  .gnext { flex-wrap: wrap; gap: 10px; }
+  .gsteps { flex: 1 1 100%; }
+  .gstep:not(.here) { font-size: 0; gap: 0; padding-right: 4px; }  /* other stages: just the number */
+}
+.gempty-msg { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; }
+.note > div:has(> .gempty-msg) { flex: 1; }

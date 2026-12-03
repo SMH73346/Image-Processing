@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plinth — offline product photo studio</title>
+  <meta name="description" content="Plinth cuts out product photos with AI, puts them on studio backgrounds, frames and exports them, a whole folder at a time. Free Windows app that runs fully offline.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top wrap">
+    <a class="brand" href="#top" aria-label="Plinth home">
+      <img src="favicon.svg" alt="" width="28" height="28">
+      <span>Plinth</span>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#requirements">Requirements</a>
+      <a href="#privacy">Privacy</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero wrap">
+      <div class="hero-text">
+        <p class="eyebrow">Product photo line · Windows · offline</p>
+        <h1>Store-ready product photos, a whole folder at a time.</h1>
+        <p class="lead">Plinth cuts the product out with AI, puts it on a clean studio background,
+          frames it and exports it — for every photo in a folder. Your originals are never changed.</p>
+        <div class="cta">
+          <a class="btn primary" data-link="download" href="https://github.com/SMH73346/Image-Processing/releases/latest">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+            Download for Windows
+          </a>
+          <a class="btn" data-link="source" href="https://github.com/SMH73346/Image-Processing">View the source on GitHub</a>
+        </div>
+        <p class="fine">Free · Windows 10 and 11 (64-bit) · about 1 GB download, no installer ·
+          <a href="https://github.com/SMH73346/Image-Processing/blob/main/docs/INSTALL.md">install guide</a></p>
+      </div>
+
+      <figure class="compare" aria-label="Before and after example">
+        <div class="pane before">
+          <img src="img/before.jpg" alt="A green bottle photographed on a cluttered wooden desk" width="480" height="587">
+          <span class="tag">Before</span>
+        </div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="pane after">
+          <img src="img/after-grey.jpg" alt="The same bottle cut out on a studio grey background with a soft shadow" width="480" height="480">
+          <span class="tag accent">After</span>
+        </div>
+      </figure>
+    </section>
+
+    <section class="wrap examples" aria-labelledby="ex-title">
+      <h2 id="ex-title">One photo, any studio look</h2>
+      <p class="section-lead">The same shot, run through Plinth with four background settings.
+        Every result is cut out, shadowed and framed the same way, so a whole catalogue looks like one set.</p>
+      <div class="grid4">
+        <figure><img src="img/after-grey.jpg" alt="Studio grey background" width="480" height="480" loading="lazy"><figcaption>Studio grey</figcaption></figure>
+        <figure><img src="img/after-floor.jpg" alt="Deep floor background" width="480" height="480" loading="lazy"><figcaption>Deep floor</figcaption></figure>
+        <figure><img src="img/after-white.jpg" alt="Pure white background with shadow" width="480" height="480" loading="lazy"><figcaption>White, marketplace-ready</figcaption></figure>
+        <figure><img src="img/after-navy.jpg" alt="Custom navy background" width="480" height="480" loading="lazy"><figcaption>Any brand colour</figcaption></figure>
+      </div>
+      <p class="fine">Example images are drawn in code and processed by Plinth itself (<code>site/make_examples.py</code>).</p>
+    </section>
+
+    <section class="wrap" id="how" aria-labelledby="how-title">
+      <h2 id="how-title">Four steps, left to right</h2>
+      <ol class="steps">
+        <li>
+          <span class="num">1</span>
+          <h3>Set up</h3>
+          <p>Pick the folder with your photos and a preset — or choose background, size, framing and format.
+            A live before/after preview updates as you go.</p>
+        </li>
+        <li>
+          <span class="num">2</span>
+          <h3>Process</h3>
+          <p>Run the whole folder, only what's new, or a selection. Progress, time left and a log;
+            it can even watch the folder and process new photos as they arrive.</p>
+        </li>
+        <li>
+          <span class="num">3</span>
+          <h3>Check</h3>
+          <p>Review every result with keyboard shortcuts, approve or flag it, and touch up cut-outs by hand
+            with a brush. Optional checks against Amazon and Shopify image rules.</p>
+        </li>
+        <li>
+          <span class="num">4</span>
+          <h3>Deliver</h3>
+          <p>WebP, AVIF, JPG or PNG in the sizes you need, extra marketplace copies, a ZIP of the approved
+            images, contact sheets and a CSV report.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="wrap two" aria-label="Requirements and privacy">
+      <div class="card" id="requirements">
+        <h2>System requirements</h2>
+        <dl class="specs">
+          <dt>Windows</dt><dd>10 or 11, 64-bit</dd>
+          <dt>Memory</dt><dd>8 GB RAM (16 GB for large photos)</dd>
+          <dt>Disk</dt><dd>About 3 GB free for the app, plus room for your projects</dd>
+          <dt>Browser</dt><dd>Any modern browser (Edge, Chrome, Firefox) — the app opens in it</dd>
+          <dt>Graphics</dt><dd>Not needed — everything runs on the processor</dd>
+          <dt>Speed</dt><dd>About 30 s per photo for the AI cut-out on a typical laptop; everything else about 2 s</dd>
+        </dl>
+        <p class="fine">Nothing to install: Python, the libraries and the AI model are all inside the download.</p>
+      </div>
+
+      <div class="card privacy" id="privacy">
+        <svg class="shield" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.3 3 7.9 7 9.5 4-1.6 7-5.2 7-9.5V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+        <h2>Private by design</h2>
+        <p class="big">Runs fully offline. Your photos never leave your PC.</p>
+        <ul class="ticks">
+          <li>The AI model is in the download — the first start downloads nothing.</li>
+          <li>No account, no upload, no analytics.</li>
+          <li>Your original photos are never modified; results go to a separate folder.</li>
+          <li>Projects are plain folders you can copy, back up or delete.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="wrap final">
+      <h2>Ready to try it?</h2>
+      <div class="cta center">
+        <a class="btn primary" data-link="download" href="https://github.com/SMH73346/Image-Processing/releases/latest">Download for Windows</a>
+        <a class="btn" data-link="source" href="https://github.com/SMH73346/Image-Processing">View the source on GitHub</a>
+      </div>
+      <p class="fine">Unzip, double-click <code>Start.bat</code>. If Windows SmartScreen appears, choose
+        <strong>More info → Run anyway</strong>. <a href="https://github.com/SMH73346/Image-Processing/blob/main/docs/INSTALL.md">Step-by-step guide</a></p>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <span>Plinth — offline batch product photos</span>
+    <a data-link="source" href="https://github.com/SMH73346/Image-Processing">Source on GitHub</a>
+    <span>Fonts: IBM Plex (SIL Open Font License)</span>
+  </footer>
+
+  <script src="config.js"></script>
+</body>
+</html>

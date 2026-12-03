@@ -1,0 +1,107 @@
+name: release
+
+# Builds the portable Windows package (Python, libraries, AI model and app in one folder) and
+# attaches Plinth-portable.zip to a GitHub Release.
+#   - push a tag like v2.1.0           -> release "Plinth v2.1.0" with the zip
+#   - Actions tab -> release -> Run    -> builds the zip; publishes a release only if a tag is given
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to attach the zip to (e.g. v2.1.0). Leave empty to only build (zip kept as a workflow artifact)."
+        required: false
+        default: ""
+
+permissions:
+  contents: write   # create the release and upload the zip
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  portable:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      PYTHONUTF8: "1"
+      REMBG_HOME: ${{ github.workspace }}\.rembg   # where the AI model is downloaded and cached
+      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"   # same as Setup.bat; the portable package ships this Python
+
+      - name: Create .venv and install libraries
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .venv\Scripts\python.exe -m pip install --upgrade pip
+          .venv\Scripts\python.exe -m pip install -r requirements.txt
+
+      - name: Cache the AI model
+        uses: actions/cache@v4
+        with:
+          path: .rembg
+          key: rembg-models-${{ hashFiles('core/cutout.py', 'requirements.txt') }}
+          restore-keys: rembg-models-
+
+      - name: Download the AI model (skipped when cached)
+        shell: pwsh
+        run: .venv\Scripts\python.exe -c "from core.cutout import load_model; load_model()"
+
+      - name: Build the portable package
+        shell: pwsh
+        run: .venv\Scripts\python.exe build_portable.py --out "${{ runner.temp }}\portable\Plinth"
+
+      - name: Check the zip
+        id: zip
+        shell: pwsh
+        run: |
+          $zip = Get-Item "${{ runner.temp }}\portable\Plinth-portable.zip"
+          $mb = [math]::Round($zip.Length / 1MB)
+          Write-Host "Plinth-portable.zip: $mb MB"
+          # GitHub refuses release files of 2 GiB or more
+          if ($zip.Length -ge 2GB) { throw "Zip is $mb MB - over GitHub's 2 GiB limit for release files." }
+          "path=$($zip.FullName)" >> $env:GITHUB_OUTPUT
+          (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() + "  Plinth-portable.zip" |
+            Out-File -Encoding ascii "${{ runner.temp }}\portable\Plinth-portable.zip.sha256"
+
+      - name: Keep the zip as a workflow artifact (build-only runs)
+        if: env.TAG == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Plinth-portable
+          path: |
+            ${{ steps.zip.outputs.path }}
+            ${{ runner.temp }}\portable\Plinth-portable.zip.sha256
+          retention-days: 7
+          compression-level: 0
+
+      - name: Publish the GitHub Release
+        if: env.TAG != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = @("${{ steps.zip.outputs.path }}", "${{ runner.temp }}\portable\Plinth-portable.zip.sha256")
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG @files --clobber
+          } else {
+            $notes = @"
+          **Download:** Plinth-portable.zip below (Windows 10/11, 64-bit). Unzip to a short path such as ``C:\Plinth`` and double-click ``Start.bat``.
+
+          Everything is inside: Python, the libraries and the AI model. Nothing is installed and nothing is downloaded on first start; photos never leave your PC.
+
+          Step-by-step guide (SmartScreen warning, where projects are saved, updating): [docs/INSTALL.md](https://github.com/${{ github.repository }}/blob/$env:TAG/docs/INSTALL.md)
+          "@
+            gh release create $env:TAG @files --title "Plinth $env:TAG" --notes $notes --verify-tag
+          }

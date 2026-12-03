@@ -15,3 +15,8 @@ build/
 
 # Private notes, e.g. the publish blocklist (never committed)
 private/
+
+# Hosted demo data (local test runs) and Claude Code working files
+workspaces/
+.claude/worktrees/
+.claude/launch.json

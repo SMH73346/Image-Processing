@@ -29,8 +29,10 @@ def span(body: str, cls: str) -> str:
 
 
 def code(text) -> str:
-    """A path or file name in a mono chip."""
-    return f"<span class='gcode'>{esc(text)}</span>"
+    """A path or file name in a mono chip. The full text is also the hover title, since long paths are
+    cut short at their start in narrow panels; the &lrm; marks keep a Windows path's 'C:\' in place
+    when the CSS shows it right-to-left for that."""
+    return f"<span class='gcode' title='{esc(text)}'>&lrm;{esc(text)}&lrm;</span>"
 
 
 def kbd(key: str) -> str:
@@ -46,9 +48,10 @@ def badge(body: str, tone: str = "") -> str:
     return f"<span class='badge {tone}'>{body}</span>"
 
 
-def pill(body: str, tone: str = "ok") -> str:
-    """Outlined status pill with a dot (header)."""
-    return f"<span class='pill'>{dot(tone)}{body}</span>"
+def pill(body: str, tone: str = "ok", title: str = "") -> str:
+    """Outlined status pill with a dot (header). title = hover text (the pill folds to its dot on
+    narrow screens)."""
+    return f"<span class='pill' title='{esc(title)}'>{dot(tone)}{body}</span>"
 
 
 # ------------------------------------------------------------------ blocks
@@ -119,6 +122,11 @@ def progress(pct: int, line: str, sub: str = "", busy: bool = False, tone: str =
                 f"<p class='gline'>{line}</p>", sub_html, cls="gprog")
 
 
+def busy(text: str) -> str:
+    """A one-line 'working on it' message with a spinner, for waits that have no progress bar."""
+    return f"<div class='gmsg busy' role='status'><span class='spin'></span>{text}</div>"
+
+
 LOG_MARKS = {"ok": "✓", "err": "✕", "": "·"}
 
 
@@ -134,6 +142,10 @@ def header(project: str | None, status: list[tuple[str, str]]) -> str:
     """App header: logo + title, project chip, status pills [(tone, text)] on the right."""
     proj = (f"<span class='proj'><small>PROJECT</small>{esc(project)}</span>" if project
             else "<span class='proj muted'>No project open</span>")
-    pills = "".join(pill(esc(text), tone) for tone, text in status)
-    return (f"<header class='ghdr'><div class='ttl'><span class='logo'>{icon('image', 15)}</span>"
-            f"Product Image Studio</div>{proj}<span class='sp'></span>{pills}</header>")
+    pills = "".join(pill(f"<span class='ptxt'>{esc(text)}</span>", tone, text) for tone, text in status)
+    from .theme import BRAND
+    return (f"<header class='ghdr'><div class='ttl'><span class='logo'>{icon('plinth', 17)}</span>"
+            f"<span class='name'>{esc(BRAND['name'])}</span><span class='tagline'>{esc(BRAND['tagline'])}</span>"
+            f"</div>{proj}<span class='sp'></span>{pills}"
+            f"<button class='themebtn' type='button' data-plinth-theme title='Light / dark theme' "
+            f"aria-label='Switch between the light and dark theme'>{icon('sun', 16)}</button></header>")
