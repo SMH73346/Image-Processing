@@ -309,3 +309,27 @@ button.sm.ico-btn::before { width: 14px; height: 14px; }
 .themebtn { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; cursor: pointer;
   border: 1px solid var(--line); background: var(--panel); color: var(--muted); padding: 0; }
 .themebtn:hover { color: var(--accent); border-color: var(--accent); }
+/* next-step bar under the header: the four stages, what to do next, and a button that goes there */
+.gnext { display: flex; align-items: center; gap: 16px; margin: 12px 0 4px; padding: 10px 12px 10px 14px;
+  border: 1px solid var(--line); border-left: 3px solid var(--ai); border-radius: 8px; background: var(--panel);
+  font-size: var(--type-body); }
+.gnext.ok { border-left-color: var(--ok); } .gnext.warn { border-left-color: var(--warn); }
+.gsteps { display: flex; gap: 4px; flex: none; }
+.gstep { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 4px; border-radius: 999px;
+  font-size: var(--type-small); color: var(--faint); font-weight: 500; }
+.gstep i { font-style: normal; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 999px;
+  font-family: var(--mono); font-size: 10px; border: 1px solid var(--line); }
+.gstep.done { color: var(--muted); } .gstep.done i { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.gstep.here { color: var(--text); background: var(--panel2); }
+.gstep.here i { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.gnext-msg { flex: 1; min-width: 0; }
+.gnext-go { flex: none; cursor: pointer; border: 0; border-radius: 6px; padding: 8px 14px; font: inherit; font-weight: 600;
+  background: var(--accent); color: var(--on-accent); white-space: nowrap; }
+.gnext-go:hover { filter: brightness(1.08); }
+@media (max-width: 1024px) {
+  .gnext { flex-wrap: wrap; gap: 10px; }
+  .gsteps { flex: 1 1 100%; }
+  .gstep:not(.here) { font-size: 0; gap: 0; padding-right: 4px; }  /* other stages: just the number */
+}
+.gempty-msg { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; }
+.note > div:has(> .gempty-msg) { flex: 1; }

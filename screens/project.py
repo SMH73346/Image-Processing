@@ -4,7 +4,7 @@ from pathlib import Path
 
 import gradio as gr
 
-from core import list_presets
+from core import list_presets, load_preset
 from core.pipeline import duplicate_names
 from core import housekeeping
 from core.projects import Project, create_project, list_projects, load_project
@@ -13,7 +13,7 @@ from ui import h
 from ui import layout as L
 
 from . import run, settings
-from services import speed
+from services import hosting, speed
 
 from .common import (APP, ROOT, UserError, fmt_time, header_html, kb, need_project,
                      settings_to_values, thumbs_dir, validation_md)
@@ -34,9 +34,12 @@ def project_summary(p: Project | None) -> str:
     counts = (f"{h.b(c['images'])} images found · {h.b(c['cut_out'])} already cut out · "
               f"{h.b(c['up_to_date'])} done with the current settings"
               + (f" · {h.span(h.b(c['failed']) + ' failed', 'err-t')}" if c["failed"] else ""))
+    where = (h.para(f"Up to {hosting.MAX_PHOTOS} photos per project. Everything is deleted "
+                    f"{hosting.KEEP_HOURS} hours after your last visit: download your images before then.",
+                    "small muted") if hosting.HOSTED else
+             h.path_rows([("Source:", p.src_dir), ("Output:", p.out_dir), ("Cut-out cache:", p.cache_dir)]))
     return h.card(
-        h.heading(p.name), h.para(counts, "muted"),
-        h.path_rows([("Source:", p.src_dir), ("Output:", p.out_dir), ("Cut-out cache:", p.cache_dir)]),
+        h.heading(p.name), h.para(counts, "muted"), where,
         h.note(f"{todo_ai} image(s) still need the AI cut-out (about {fmt_time(todo_ai * speed.ai_seconds(p.get_settings().model))}).",
                "info", "sparkle") if todo_ai else "", dup_note)
 
@@ -87,6 +90,42 @@ def new_project(name, src, out, preset):
         raise UserError(str(e))
     gr.Info(f"Project '{p.name}' created.")
     return load_into_ui(p)
+
+
+def new_uploaded_project(name, files, preset):
+    """Hosted demo: a project made from uploaded photos (they're copied into the visitor's space)."""
+    if len(list_projects(include_archived=True)) >= hosting.MAX_PROJECTS:
+        raise UserError(f"The demo keeps up to {hosting.MAX_PROJECTS} projects. Delete one first "
+                        "(Manage this project).")
+    if not (name or "").strip():
+        raise UserError("Give the project a name.")
+    if not files:
+        raise UserError("Add your product photos first (drop them on the upload box).")
+    folder = hosting.uploads_dir()
+    added, notes = hosting.save_uploads(files, folder)
+    if not added:
+        raise UserError("None of these files could be used: " + "; ".join(notes))
+    if notes:
+        gr.Warning("Left out: " + "; ".join(notes))
+    s = load_preset(preset or "Shopify product")
+    s.model = hosting.MODEL
+    try:
+        p = create_project(name, str(folder), preset=preset or "Shopify product", settings=s)
+    except ValueError as e:
+        raise UserError(str(e))
+    gr.Info(f"Project '{p.name}' created.")
+    return load_into_ui(p)
+
+
+def add_uploaded_photos(files):
+    """Hosted demo: add more uploaded photos to the open project."""
+    p = need_project()
+    added, notes = hosting.save_uploads(files, p.src_dir, already=len(p.images()))
+    if notes:
+        gr.Warning("Left out: " + "; ".join(notes))
+    if added:
+        gr.Info(f"Added {added} photo(s).")
+    return project_summary(p), project_gallery(p), None
 
 
 def browse_folder(current: str) -> str:
@@ -196,17 +235,24 @@ def layout(ui) -> None:
             ui.open_btn = L.button("Open project", variant="primary", full=True)
             with gr.Accordion("New project", open=not project_names()):
                 ui.np_name = gr.Textbox(label="Project name", placeholder="e.g. Catalogue October")
-                with L.pair():
+                ui.np_files = gr.File(label=f"Product photos (up to {hosting.MAX_PHOTOS}, "
+                                            f"{hosting.MAX_FILE_MB} MB each)", file_count="multiple",
+                                      file_types=sorted(hosting.IMAGE_SUFFIXES), visible=hosting.HOSTED,
+                                      height=140)
+                with L.pair(visible=not hosting.HOSTED):
                     ui.np_src = gr.Textbox(label="Source folder (original photos)", scale=4,
                                            elem_classes=["mono-input"])
                     ui.np_src_btn = L.button("Browse…", scale=0)
-                with L.pair():
+                with L.pair(visible=not hosting.HOSTED):
                     ui.np_out = gr.Textbox(label="Output folder (optional)", scale=4,
                                            placeholder="default: inside the project folder",
                                            elem_classes=["mono-input"])
                     ui.np_out_btn = L.button("Browse…", scale=0)
                 ui.np_preset = gr.Dropdown(list_presets(), value="Shopify product", label="Start from preset")
                 ui.create_btn = L.button("Create project", variant="primary", full=True)
+            with gr.Accordion("Add photos to this project", open=False, visible=hosting.HOSTED):
+                ui.add_files = gr.File(label="More product photos", file_count="multiple",
+                                       file_types=sorted(hosting.IMAGE_SUFFIXES), height=120)
             with gr.Accordion("Manage this project", open=False):
                 ui.pm_usage = L.html(usage_html(None))
                 ui.pm_clear = L.button("Clear thumbnails, previews and ZIPs", icon="trash", full=True, size="sm")
@@ -218,7 +264,7 @@ def layout(ui) -> None:
                 ui.pm_delete_note = L.html()
                 ui.pm_confirm = gr.Textbox(label="To delete, type the project's name")
                 ui.pm_delete = L.button("Delete project", icon="trash", variant="stop", full=True, size="sm")
-            with L.actions(tall=False):
+            with L.actions(tall=False, visible=not hosting.HOSTED):
                 L.button("Open source folder", icon="folder", size="sm").click(lambda: open_folder("source"))
                 L.button("Open output folder", icon="folder", size="sm").click(lambda: open_folder("output"))
         with L.column():
@@ -231,13 +277,26 @@ def wire(ui, demo: gr.Blocks) -> None:
     ui.project_outputs = [ui.header, ui.summary_md, ui.gallery, ui.project_dd, ui.preset_dd,
                           *ui.settings_widgets, ui.valid_md, ui.sample_dd, ui.selected, ui.run_md]
     preview = settings.preview_event_args(ui)
-    ui.open_btn.click(open_project, ui.project_dd, ui.project_outputs).then(*preview)
-    ui.create_btn.click(new_project, [ui.np_name, ui.np_src, ui.np_out, ui.np_preset],
-                        ui.project_outputs).then(*preview)
+    guide = ui.guide_update
+    ui.open_btn.click(open_project, ui.project_dd, ui.project_outputs).then(*guide).then(*preview)
+    if hosting.HOSTED:
+        ui.create_btn.click(new_uploaded_project, [ui.np_name, ui.np_files, ui.np_preset],
+                            ui.project_outputs).then(lambda: None, None, ui.np_files).then(*guide).then(*preview)
+        ui.add_files.upload(add_uploaded_photos, ui.add_files, [ui.summary_md, ui.gallery, ui.add_files]).then(
+            *guide)
+    else:
+        ui.create_btn.click(new_project, [ui.np_name, ui.np_src, ui.np_out, ui.np_preset],
+                            ui.project_outputs).then(*guide).then(*preview)
     ui.np_src_btn.click(browse_folder, ui.np_src, ui.np_src)
     ui.np_out_btn.click(browse_folder, ui.np_out, ui.np_out)
     n = len(ui.settings_widgets)
-    demo.load(lambda: on_load(n), None, ui.project_outputs).then(*preview)
+    if hosting.HOSTED:  # first reconnect this browser to its workspace, then open its latest project
+        ui.workspace = gr.BrowserState("", storage_key="plinth-workspace")
+        loaded = demo.load(hosting.bind, ui.workspace, ui.workspace).then(
+            lambda: on_load(n), None, ui.project_outputs)
+    else:
+        loaded = demo.load(lambda: on_load(n), None, ui.project_outputs)
+    loaded.then(*guide).then(*preview)
 
     manage = [ui.pm_usage, ui.pm_archive, ui.pm_confirm]
     refresh_manage = (lambda: (*manage_outputs(APP.project), delete_note(APP.project)), None,
@@ -250,7 +309,7 @@ def wire(ui, demo: gr.Blocks) -> None:
         *refresh_manage).then(*preview)
     ui.pm_archive.click(toggle_archive, ui.show_archived, [ui.project_dd, *manage])
     ui.pm_delete.click(lambda c: delete_current(c, n), ui.pm_confirm, [*ui.project_outputs, *manage]).then(
-        *refresh_manage).then(*preview)
+        *refresh_manage).then(*guide).then(*preview)
     ui.open_btn.click(*refresh_manage)
     ui.create_btn.click(*refresh_manage)
     demo.load(*refresh_manage)

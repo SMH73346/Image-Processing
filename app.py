@@ -13,9 +13,10 @@ from types import SimpleNamespace
 
 import gradio as gr
 
-from screens import about, export, project, review, run, settings, touchup
+from screens import about, export, guide, project, review, run, settings, touchup
 from screens.common import header_html
 from ui import THEME, assets
+from services import hosting
 from ui.theme import BRAND
 from ui import layout as L
 
@@ -29,13 +30,14 @@ def build() -> gr.Blocks:
     ui = SimpleNamespace()
     with gr.Blocks(title=BRAND["name"], delete_cache=DELETE_CACHE) as demo:
         ui.header = L.html(header_html())
+        guide.layout(ui)
         # four stages in working order; Setup and Check each hold two screens
         with gr.Tabs(elem_classes=["stages"]) as ui.tabs:
             with gr.Tab("1 · Setup", id="setup") as ui.setup_tab:
                 with gr.Tabs(elem_classes=["subtabs"]) as ui.setup_tabs:
-                    with gr.Tab("Project", id="project"):
+                    with gr.Tab("Project", id="project") as ui.project_tab:
                         project.layout(ui)
-                    with gr.Tab("Settings & preview", id="settings"):
+                    with gr.Tab("Settings & preview", id="settings") as ui.settings_tab:
                         settings.layout(ui)
             with gr.Tab("2 · Process", id="process") as ui.run_tab:
                 run.layout(ui)
@@ -57,6 +59,7 @@ def build() -> gr.Blocks:
         touchup.wire(ui)
         export.wire(ui)
         about.wire(ui)
+        guide.wire(ui, demo)
         project.wire(ui, demo)  # last: it also reopens the most recent project on page load
     demo.ui = ui  # for tests
     return demo
@@ -71,10 +74,19 @@ def free_port(start: int = 7860) -> int:
 
 
 def launch(demo: gr.Blocks, port: int | None = None, browser: bool = True, extra_paths=()) -> None:
-    demo.queue().launch(
-        server_name="127.0.0.1", server_port=port or free_port(), inbrowser=browser,
-        theme=THEME, css=assets.css(), js=assets.js(), allowed_paths=[str(ROOT), *map(str, extra_paths)],
-        footer_links=[], favicon_path=str(FAVICON),
+    if hosting.HOSTED:
+        # a public server: listen on every interface, serve only the look and the visitors' workspaces
+        # (never the app folder), take uploads up to the limit, and let visitors' events run side by side
+        host, port, browser = "0.0.0.0", port or int(os.environ.get("PORT", 7860)), False
+        allowed = [str(ROOT / "ui"), str(hosting.DATA_DIR)]
+        queue = dict(default_concurrency_limit=16)
+        extra = dict(max_file_size=f"{hosting.MAX_FILE_MB}mb")
+    else:
+        host, port, allowed, queue, extra = "127.0.0.1", port or free_port(), [str(ROOT)], {}, {}
+    demo.queue(**queue).launch(
+        server_name=host, server_port=port, inbrowser=browser,
+        theme=THEME, css=assets.css(), js=assets.js(), allowed_paths=[*allowed, *map(str, extra_paths)],
+        footer_links=[], favicon_path=str(FAVICON), **extra,
     )
 
 
@@ -84,4 +96,6 @@ if __name__ == "__main__":
     ap.add_argument("--port", type=int, help="port (default: first free port from 7860)")
     ap.add_argument("--no-browser", action="store_true", help="don't open the browser automatically")
     args = ap.parse_args()
+    if hosting.HOSTED:
+        hosting.install()
     launch(build(), args.port, not args.no_browser)

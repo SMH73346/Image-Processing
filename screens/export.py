@@ -9,9 +9,11 @@ import gradio as gr
 from core.checks import LABELS as CHECK_LABELS
 from core.projects import Project
 from core.sheets import contact_sheets
+from services import hosting
 from ui import h
 from ui import layout as L
 
+from .guide import empty_note
 from .common import APP, UserError, kb, need_project
 
 
@@ -28,10 +30,11 @@ def done_pairs(p: Project) -> list[tuple[Path, Path, dict]]:
 def export_stats() -> str:
     p = APP.project
     if p is None:
-        return h.note("Open a project first.")
+        return empty_note("Nothing to deliver yet: open or create a project first.", "project", "Go to Project")
     pairs = done_pairs(p)
     if not pairs:
-        return h.note("No processed images yet. Run the batch first (2 · Process).")
+        return empty_note("Nothing to download yet. Your finished images appear here once they're processed.",
+                          "process", "Process images")
     orig = sum(f.stat().st_size for f, _, _ in pairs)
     new = sum(o.stat().st_size for _, o, _ in pairs)
     flagged = sum(1 for *_, st in pairs if st.get("review") == "needs_fix")
@@ -128,10 +131,12 @@ def layout(ui) -> None:
     ui.export_md = L.html()
     with L.actions():
         ui.zip_btn = L.button("Download as ZIP", icon="download", variant="primary")
-        L.button("Open output folder", icon="folder").click(lambda: open_folder("output"))
+        L.button("Open output folder", icon="folder", visible=not hosting.HOSTED).click(
+            lambda: open_folder("output"))
         ui.sheets_btn = L.button("Create before/after sheets", icon="compare")
         ui.csv_btn = L.button("Export CSV report", icon="table")
-        L.button("Open sheets folder", icon="folder").click(lambda: open_folder("sheets"))
+        L.button("Open sheets folder", icon="folder", visible=not hosting.HOSTED).click(
+            lambda: open_folder("sheets"))
     ui.zip_approved = gr.Checkbox(label="ZIP only the approved images", value=False, elem_classes=L.PLAIN_CHIP)
     with gr.Row():
         ui.zip_file = gr.File(label="Download", interactive=False, height=130, elem_classes=[*L.WELL, "file"])

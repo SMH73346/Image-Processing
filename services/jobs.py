@@ -2,7 +2,8 @@
 
 A run belongs to the app, not to a browser tab: the worker thread records every result itself and
 keeps its progress in a Job. Any page (the one that started it, or one opened or reloaded later)
-just reads Job.snapshot() to show it. One run at a time."""
+just reads Job.snapshot() to show it. One run at a time (in the hosted demo: one per visitor, and at
+most hosting.PARALLEL_RUNS working at once; the others wait their turn)."""
 import threading
 import time
 from dataclasses import dataclass, field
@@ -14,7 +15,7 @@ from core.projects import Project, settings_hash
 from core.settings import Settings
 from core.storage import read_json, write_json
 
-from . import speed
+from . import hosting, speed
 
 LOG_LINES = 300
 
@@ -52,6 +53,7 @@ class Job:
     finished: bool = False
     cancel_event: threading.Event = field(default_factory=threading.Event)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    _slot: bool = False        # holds one of the server's run places
 
     # ------------------------------------------------------------ worker side
     def _add(self, r: ImageResult) -> None:
@@ -85,6 +87,19 @@ class Job:
     def _run(self) -> None:
         s = self.settings
         try:
+            with self._lock:
+                self.label = "Waiting for the server…"
+            while not _slots.acquire(timeout=1.0):          # hosted: wait for a free place
+                if self.cancel_event.is_set():
+                    break
+                ahead = _queue_position(self)
+                with self._lock:
+                    self.label = (f"Waiting in line: {ahead} run(s) from other visitors ahead of you…"
+                                  if ahead else "Starting…")
+            else:
+                self._slot = True
+            if self.cancel_event.is_set():
+                return
             needs_ai = s.has("remove_bg") and any(
                 self.recut or not cutout.is_cached(f, self.project.cache_dir) for f in self.files)
             if needs_ai and not cutout.model_loaded(s.model):
@@ -100,6 +115,9 @@ class Job:
         except Exception as e:
             self._note("err", f"Error: {e}")
         finally:
+            if self._slot:
+                _slots.release()
+                self._slot = False
             with self._lock:
                 self.ended = time.time()
                 if self.cancel_event.is_set() and self.done < len(self.files):
@@ -160,43 +178,55 @@ def history(p: Project, n: int = 10) -> list[dict]:
     return list(reversed(data if isinstance(data, list) else []))[:n]
 
 
-_current: Job | None = None
+_jobs: dict[str, Job] = {}       # the latest job per owner (hosting.run_key(); "" in the desktop app)
 _start_lock = threading.Lock()
+_slots = threading.BoundedSemaphore(hosting.PARALLEL_RUNS if hosting.HOSTED else 1)
+
+
+def _queue_position(job: Job) -> int:
+    """How many unfinished runs started before this one and are still waiting or working."""
+    return sum(1 for j in list(_jobs.values())
+               if j is not job and not j.finished and j.started < job.started)
 
 
 def current() -> Job | None:
-    """The running job, or the last one (finished) so a page can still show how it ended."""
-    return _current
+    """The asker's running job, or their last one (finished) so a page can still show how it ended."""
+    return _jobs.get(hosting.run_key())
 
 
 def is_running() -> bool:
-    return _current is not None and not _current.finished
+    job = current()
+    return job is not None and not job.finished
+
+
+def any_running() -> bool:
+    return any(not j.finished for j in list(_jobs.values()))
 
 
 def start(project: Project, files: list[Path], settings: Settings, recut: bool = False) -> Job:
     """Start a run in the background. Raises RuntimeError if one is already going."""
-    global _current
     with _start_lock:
         if is_running():
             raise RuntimeError("A run is already in progress.")
         job = Job(project, list(files), settings, recut)
-        _current = job
+        _jobs[hosting.run_key()] = job
         threading.Thread(target=job._run, name="batch-run", daemon=True).start()
         return job
 
 
 def cancel() -> bool:
     """Ask the running job to stop after the current image. False if nothing is running."""
-    if not is_running():
+    job = current()
+    if job is None or job.finished:
         return False
-    _current.cancel_event.set()
+    job.cancel_event.set()
     return True
 
 
 def wait(timeout: float | None = None) -> bool:
-    """Block until the current job ends (for tests and the command line). True if it ended."""
+    """Block until every job ends (for tests and the command line). True if they did."""
     deadline = None if timeout is None else time.time() + timeout
-    while is_running():
+    while any_running():
         if deadline is not None and time.time() > deadline:
             return False
         time.sleep(0.05)

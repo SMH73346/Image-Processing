@@ -10,6 +10,7 @@ from core import STEPS, validate
 from core import cutout
 from core.projects import Project
 from core.settings import Settings
+from services import hosting
 from ui import h
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,8 +43,20 @@ def inv(d: dict) -> dict:
 
 
 class AppState:
-    """The project open in the app. (A run's state lives in services.jobs, not here.)"""
-    project: Project | None = None
+    """The project open in the app. (A run's state lives in services.jobs, not here.) In the hosted
+    demo every visitor has their own open project."""
+    _project: Project | None = None
+
+    @property
+    def project(self) -> Project | None:
+        return hosting.get_open() if hosting.HOSTED else self._project
+
+    @project.setter
+    def project(self, p: Project | None) -> None:
+        if hosting.HOSTED:
+            hosting.set_open(p)
+        else:
+            self._project = p
 
 
 APP = AppState()
@@ -120,7 +133,9 @@ def header_html() -> str:
         model = ("warn", "AI model on disk · loads on first use")
     else:
         model = ("err", "AI model not downloaded · needs internet once")
-    return h.header(p.name if p else None, [("ok", "Offline"), model])
+    where = (("info", f"Online demo · your files are deleted after {hosting.KEEP_HOURS} h") if hosting.HOSTED
+             else ("ok", "Offline"))
+    return h.header(p.name if p else None, [where, model])
 
 
 # ------------------------------------------------------------------ settings <-> widgets

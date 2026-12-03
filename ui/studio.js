@@ -37,6 +37,20 @@
   new MutationObserver(numberTabs).observe(document.body, { childList: true, subtree: true });
   numberTabs();
 
+  // Next-step bar: its button opens a stage (and the screen inside it) by clicking the tab itself, so
+  // the page refreshes exactly as when the user clicks the tab.
+  const tabNamed = (name) => [...document.querySelectorAll('button[role=tab]')]
+    .find((b) => b.textContent.replace(/^\s*(\d+ ·|⚙)\s*/, '').trim() === name);
+  document.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-go-stage]');
+    if (!go) return;
+    const stage = tabNamed(go.dataset.goStage);
+    if (stage && !stage.classList.contains('selected')) stage.click();
+    const sub = go.dataset.goSub;
+    if (sub) setTimeout(() => { const t = tabNamed(sub); if (t && !t.classList.contains('selected')) t.click(); }, 80);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
   // Review shortcuts: only while the Review tab is visible and you're not typing in a field.
   const keys = { a: 'rv-approve', f: 'rv-fix', r: 'rv-redo', t: 'rv-touch', ArrowRight: 'rv-next', ArrowLeft: 'rv-prev' };
   document.addEventListener('keydown', (e) => {

@@ -13,6 +13,7 @@ from ui import layout as L
 
 from services import speed
 
+from .guide import empty_note
 from .common import APP, UserError, ai_wait_text, find_source, framed_like, image_dims, kb, need_project, thumbs_dir
 
 REVIEW_FILTERS = {"All": "all", "Not reviewed": "not_reviewed", "Needs fix": "needs_fix",
@@ -49,8 +50,11 @@ def review_items(filter_label: str, search: str) -> list[str]:
 def review_counts_md() -> str:
     p = APP.project
     if p is None:
-        return h.note("Open a project first.")
+        return empty_note("Nothing to review yet: open or create a project first.", "project", "Go to Project")
     c = p.review_counts()
+    if c["all"] and c["not_processed"] == c["all"]:
+        return empty_note(f"Nothing to review yet. Process your {c['all']} photo(s) first; the results "
+                          "appear here to approve or flag.", "process", "Process images")
     return h.badges(h.badge(f"{c['not_reviewed']} not reviewed"),
                     h.badge(f"⚠ {c['needs_fix']} need a fix", "warn"),
                     h.badge(f"✓ {c['approved']} approved", "ok"),

@@ -15,6 +15,15 @@ from .settings import Settings
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECTS_DIR = ROOT / "projects"
+# The hosted demo gives every visitor their own projects folder: it installs a function here that
+# returns the current visitor's folder (None = the normal PROJECTS_DIR). The desktop app leaves it None.
+workspace_resolver = None
+
+
+def projects_dir() -> Path:
+    """The folder projects are listed in and created in, looked up at call time."""
+    found = workspace_resolver() if workspace_resolver is not None else None
+    return Path(found) if found else PROJECTS_DIR
 # status.json is read-modified-written by the run worker and by Review at the same time: one lock
 _STATUS_LOCK = threading.RLock()
 
@@ -34,6 +43,9 @@ class Project:
     created: float = field(default_factory=time.time)
     updated: float = field(default_factory=time.time)
     archived: bool = False        # hidden from the project list unless archived ones are shown
+    # the projects folder this project lives in (not saved): set when it is opened or created, so a
+    # run's worker thread still finds it in the hosted demo, where the folder depends on the visitor
+    home: str = field(default="", repr=False, compare=False)
 
     @property
     def slug(self) -> str:
@@ -41,7 +53,7 @@ class Project:
 
     @property
     def dir(self) -> Path:
-        return PROJECTS_DIR / self.slug
+        return (Path(self.home) if self.home else projects_dir()) / self.slug
 
     @property
     def src_dir(self) -> Path:
@@ -67,7 +79,9 @@ class Project:
     def save(self) -> None:
         self.updated = time.time()
         self.dir.mkdir(parents=True, exist_ok=True)
-        write_json(self.dir / "project.json", asdict(self))
+        data = asdict(self)
+        data.pop("home")
+        write_json(self.dir / "project.json", data)
 
     # ---------------------------------------------------------- status per image
     @property
@@ -212,12 +226,19 @@ def settings_hash(s: Settings) -> str:
     return hashlib.md5(json.dumps(d, sort_keys=True).encode()).hexdigest()[:12]
 
 
+def _from_file(path: Path) -> Project:
+    data = read_json(path)
+    data.pop("home", None)
+    return Project(**data, home=str(path.parent.parent))
+
+
 def list_projects(include_archived: bool = False) -> list[Project]:
     projects = []
-    if PROJECTS_DIR.exists():
-        for p in PROJECTS_DIR.glob("*/project.json"):
+    base = projects_dir()
+    if base.exists():
+        for p in base.glob("*/project.json"):
             try:
-                projects.append(Project(**read_json(p)))
+                projects.append(_from_file(p))
             except Exception:
                 print(f"Warning: skipped a project that can't be read: {p}")
                 continue
@@ -226,8 +247,7 @@ def list_projects(include_archived: bool = False) -> list[Project]:
 
 
 def load_project(name_or_slug: str) -> Project:
-    path = PROJECTS_DIR / slugify(name_or_slug) / "project.json"
-    return Project(**read_json(path))
+    return _from_file(projects_dir() / slugify(name_or_slug) / "project.json")
 
 
 def create_project(name: str, src: str, out: str = "", cache: str = "", preset: str = "Shopify product",
@@ -235,12 +255,13 @@ def create_project(name: str, src: str, out: str = "", cache: str = "", preset: 
     name = name.strip()
     if not name:
         raise ValueError("Give the project a name.")
-    if (PROJECTS_DIR / slugify(name) / "project.json").exists():
+    base = projects_dir()
+    if (base / slugify(name) / "project.json").exists():
         raise ValueError(f"A project called '{name}' already exists.")
     if not Path(src).is_dir():
         raise ValueError(f"Source folder not found: {src}")
     from .presets import load_preset
     p = Project(name=name, src=str(Path(src)), out=out, cache=cache, preset=preset,
-                settings=(settings or load_preset(preset)).to_dict())
+                settings=(settings or load_preset(preset)).to_dict(), home=str(base))
     p.save()
     return p

@@ -14,7 +14,7 @@ from services import watch as watch_folder   # (run.watch() below streams a run'
 from ui import h
 from ui import layout as L
 
-from services import speed
+from services import hosting, speed
 
 from .common import APP, UserError, fmt_time, header_html, issues_html, need_project, thumbs_dir
 
@@ -47,7 +47,8 @@ def run_summary(scope: str = "All images", selected=None, recut: bool = False) -
         h.para(f"{h.b(len(files))} image(s) to process · {h.b(ai)} need the AI cut-out · "
                f"estimated time {h.b(fmt_time(est))}"),
         h.para(h.esc(steps), "muted"),
-        f"<div><span class='muted'>Output folder:</span>{h.code(p.out_dir)}</div>"), issues_html(s))
+        "" if hosting.HOSTED else f"<div><span class='muted'>Output folder:</span>{h.code(p.out_dir)}</div>"),
+        issues_html(s))
 
 
 def progress_html(done: int, total: int, failed: int, elapsed: float, eta: float | None, label: str,
@@ -196,9 +197,10 @@ def layout(ui) -> None:
                 ui.start_btn = L.button("Start", icon="play", variant="primary")
                 # Cancel is always clickable: it also stops a run started from another page or before a reload
                 ui.cancel_btn = L.button("Cancel", icon="stop", variant="stop")
-            L.button("Open output folder", icon="folder", full=True).click(lambda: open_folder("output"))
+            L.button("Open output folder", icon="folder", full=True, visible=not hosting.HOSTED).click(
+                lambda: open_folder("output"))
             ui.watch = gr.Checkbox(label="Watch the photo folder: process new or changed photos automatically",
-                                   value=False, elem_classes=L.PLAIN_CHIP)
+                                   value=False, elem_classes=L.PLAIN_CHIP, visible=not hosting.HOSTED)
             ui.watch_md = L.html()
             ui.timer = gr.Timer(3.0)
         with L.column(scale=3):

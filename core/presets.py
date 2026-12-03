@@ -30,7 +30,12 @@ _BUILTIN = {
 
 def _dir(preset_dir: Path | None) -> Path:
     # looked up at call time (not as a default argument), so PRESET_DIR can be redirected
-    return Path(preset_dir) if preset_dir is not None else PRESET_DIR
+    if preset_dir is not None:
+        return Path(preset_dir)
+    from . import projects
+    if projects.workspace_resolver is not None:       # hosted demo: each visitor saves their own presets
+        return projects.projects_dir().parent / "presets"
+    return PRESET_DIR
 
 
 def builtin_presets() -> dict[str, Settings]:

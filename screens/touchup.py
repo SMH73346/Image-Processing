@@ -11,6 +11,7 @@ from core.sheets import thumbnail
 from ui import h
 from ui import layout as L
 
+from .guide import empty_note
 from .common import APP, UserError, find_source, need_project, thumbs_dir
 
 TU_VIEWS = {"On the background": "background", "On a checkerboard": "checker"}
@@ -51,7 +52,12 @@ def tu_load(stem: str | None, view: str):
     """Editor background, info and current result for one image (order: editor, info, result, current)."""
     p = APP.project
     empty = {"background": None, "layers": [], "composite": None}
-    if p is None or not stem:
+    if p is None:
+        return empty, empty_note("Open or create a project first.", "project", "Go to Project"), None, stem
+    if not stem:
+        if not tu_order(False):
+            return empty, empty_note("No cut-outs to touch up yet. Process your images first.", "process",
+                                     "Process images"), None, stem
         return empty, h.para("Choose an image to touch up.", "small"), None, stem
     s = p.get_settings()
     if not (s.has("remove_bg") or s.has("cleanup") or s.has("background")):

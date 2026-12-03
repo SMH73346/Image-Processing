@@ -60,7 +60,7 @@ def _check_new_name(name: str) -> str:
     name = (name or "").strip()
     if not name:
         raise ValueError("Give the project a name.")
-    if (projects.PROJECTS_DIR / slugify(name) / "project.json").exists():
+    if (projects.projects_dir() / slugify(name) / "project.json").exists():
         raise ValueError(f"A project called '{name}' (or a name that close) already exists.")
     return name
 

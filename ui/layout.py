@@ -42,14 +42,14 @@ def button(label: str, icon: str | None = None, kbd: str | None = None, tone: st
     return gr.Button(label, elem_classes=classes, **kw)
 
 
-def actions(tall: bool = True) -> gr.Row:
+def actions(tall: bool = True, visible: bool = True) -> gr.Row:
     """A row of equal-width buttons (the 4-button bars on Review, Touch-up and Export)."""
-    return gr.Row(elem_classes=["actions"] + (["tall"] if tall else []), equal_height=True)
+    return gr.Row(elem_classes=["actions"] + (["tall"] if tall else []), equal_height=True, visible=visible)
 
 
-def pair() -> gr.Row:
+def pair(visible: bool = True) -> gr.Row:
     """Field + button side by side, bottoms aligned (Source folder + Browse…, Preset + Apply)."""
-    return gr.Row(elem_classes=["gpair"], equal_height=False)
+    return gr.Row(elem_classes=["gpair"], equal_height=False, visible=visible)
 
 
 def html(value: str = "", **kw) -> gr.HTML:
